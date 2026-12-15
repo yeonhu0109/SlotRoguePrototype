@@ -39,6 +39,29 @@
 - 추가: `Assets/Editor/PrototypeSetup.cs` (메뉴 SlotRogue/Create Main Scene, 배치 빌드 메서드)
 - 적용된 임시 규칙: 리롤 칩 2, 잭팟 게이지 4, 보상 시 심볼 ×2 추가 또는 1개 제거, 층 이동 시 HP +10
 
+# 비주얼 v1 계획 (3D 테이블 + 2D UI, 코드 생성 아트)
+
+## 1단계: 기반 (메인 에이전트)
+- [x] Core: `BattleEvent` 이벤트 스트림 추가 (애니메이션 트리거용) + 테스트 (18/18 통과)
+- [x] 패키지: com.unity.ugui 추가, Linear 색 공간
+- [x] `View/Foundation/`: GameController(요청 API·이벤트 중계·입력 잠금), Sequencer(애니메이션 직렬 큐),
+      SceneRig(카메라·캔버스·레이어·앵커), Theme(색·폰트·안전한 머티리얼), ProceduralArt(심볼 아이콘 8종 등),
+      UIFactory, Tween, AutoPilot(-autopilot -shotDir 자동 플레이·스크린샷)
+- [x] 모듈 스텁 4개 (동작하는 최소 버전): Slot / Hand / Table / Hud — 기존 IMGUI 화면 대체
+- [x] 빌드 + 오토파일럿 스크린샷으로 통합 동작 확인
+- 교훈: 빌드에서 Standard 셰이더가 빠져 마젠타 → Resources/Materials/LitBase.mat로 포함시킴.
+  PostMessage 가짜 클릭은 uGUI에 안 먹힘 → AutoPilot으로 검증
+
+## 2단계: 분업 (서브 에이전트 3개, worktree 격리)
+- ① 슬롯: `View/Slot/` — 3D 슬롯 머신, 릴 회전·감속 연출, 당첨 라인 하이라이트, 스핀/리롤/정산 컨트롤
+- ② 손패: `View/Hand/` — 부채꼴 카드, 호버·사용 연출, 조커 대상 선택, 획득/소각 연출, 턴 종료
+- ③ 테이블·HUD: `View/Table/`, `View/Hud/` — 방/테이블/조명/딜러, HP·AP·칩·잭팟 HUD, 의도 표시,
+      피해 숫자·화면 흔들림, 보상/종료 화면
+- 규칙: 자기 폴더만 수정, Foundation·Core 수정 금지(필요하면 보고), 각자 worktree에서 배치 컴파일 확인
+
+## 3단계: 통합 (메인 에이전트)
+- [ ] 브랜치 병합, 테스트, 빌드, 스크린샷 검증, 커밋/푸시
+
 ## 다음 후보
 - 밸런스 플레이테스트 (카드 수급량 vs AP 3, 적 체력)
 - 대각선 페이라인 해금, 유물, 상점

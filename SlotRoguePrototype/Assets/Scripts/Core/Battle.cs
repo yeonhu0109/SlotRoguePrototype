@@ -7,6 +7,7 @@ namespace SlotRogue.Core
 
     /// <summary>
     /// 전투 한 판. 턴 흐름: Spin(스핀 → 리롤 → 정산) → Action(카드 사용) → EndTurn(적 행동) → 다음 턴.
+    /// 상태 변화는 <see cref="EventRaised"/>로 알린다 (연출용).
     /// </summary>
     public sealed class Battle
     {
@@ -20,6 +21,9 @@ namespace SlotRogue.Core
         readonly List<CardDef> hand = new List<CardDef>();
         readonly List<string> log = new List<string>();
         readonly List<LineResult> lastResults = new List<LineResult>();
+
+        /// <summary>연출용 이벤트. 생성자 안의 첫 TurnStarted는 구독 전이므로 전달되지 않는다.</summary>
+        public event Action<BattleEvent> EventRaised;
 
         public PlayerState Player { get; }
         public Enemy Enemy { get; }
@@ -56,6 +60,7 @@ namespace SlotRogue.Core
             if (Phase != BattlePhase.Spin || HasSpun) return false;
             Slot.Spin(Player.Pool, rng);
             HasSpun = true;
+            Raise(new BattleEvent(BattleEventType.Spun));
             return true;
         }
 
@@ -68,8 +73,9 @@ namespace SlotRogue.Core
         {
             if (!CanReroll) return false;
             if (Player.RerollTokens > 0) Player.RerollTokens--;
-            else Player.Chips -= RerollChipCost;
+            else AddChips(-RerollChipCost);
             Slot.Spin(Player.Pool, rng);
+            Raise(new BattleEvent(BattleEventType.Rerolled, value: Player.Chips));
             return true;
         }
 
@@ -80,6 +86,9 @@ namespace SlotRogue.Core
 
             lastResults.Clear();
             lastResults.AddRange(PaylineEvaluator.Evaluate(Slot));
+            int lines = lastResults.Count;
+            Phase = BattlePhase.Action;
+            Raise(new BattleEvent(BattleEventType.Collected, amount: lines));
 
             int threeMatches = 0;
             foreach (var r in lastResults)
@@ -89,12 +98,11 @@ namespace SlotRogue.Core
                 AddCardToHand(CardDatabase.Get(r.Symbol, upgraded));
             }
 
-            int lines = lastResults.Count;
             if (lines == 0) AddLog("꽝 — 당첨 라인 없음");
             int gaugeGain = threeMatches;
             if (lines >= 2)
             {
-                Player.Chips += lines;
+                AddChips(lines);
                 gaugeGain += lines - 1;
                 AddLog($"{lines}라인 동시 적중! 칩 +{lines}");
             }
@@ -102,14 +110,11 @@ namespace SlotRogue.Core
             if (gaugeGain > 0)
             {
                 JackpotGauge += gaugeGain;
-                if (JackpotGauge >= JackpotMax)
-                {
-                    JackpotGauge -= JackpotMax;
-                    TriggerJackpot();
-                }
+                bool jackpot = JackpotGauge >= JackpotMax;
+                if (jackpot) JackpotGauge -= JackpotMax;
+                Raise(new BattleEvent(BattleEventType.JackpotGaugeChanged, value: JackpotGauge));
+                if (jackpot) TriggerJackpot();
             }
-
-            Phase = BattlePhase.Action;
             return true;
         }
 
@@ -123,18 +128,28 @@ namespace SlotRogue.Core
                 upgradedCount++;
             }
             AddLog($"★ 잭팟! 손패 {upgradedCount}장 강화");
+            Raise(new BattleEvent(BattleEventType.Jackpot, amount: upgradedCount));
         }
 
         void AddCardToHand(CardDef card)
         {
             if (hand.Count >= HandLimit)
             {
-                Player.Chips += 1;
                 AddLog($"핸드 초과: {card.Name} → 칩 +1");
+                Raise(new BattleEvent(BattleEventType.CardOverflowed, card: card));
+                AddChips(1);
                 return;
             }
             hand.Add(card);
             AddLog($"획득: {card.Name}");
+            Raise(new BattleEvent(BattleEventType.CardGained, index: hand.Count - 1, card: card));
+        }
+
+        void AddChips(int delta)
+        {
+            if (delta == 0) return;
+            Player.Chips += delta;
+            Raise(new BattleEvent(BattleEventType.ChipsChanged, amount: delta, value: Player.Chips));
         }
 
         // ───────────── 액션 페이즈 ─────────────
@@ -167,6 +182,7 @@ namespace SlotRogue.Core
 
             hand.RemoveAt(index);
             Ap -= card.Cost;
+            Raise(new BattleEvent(BattleEventType.CardPlayed, index: index, card: card));
             Resolve(card, copyTarget);
             CheckEnd();
             return true;
@@ -175,16 +191,17 @@ namespace SlotRogue.Core
         void Resolve(CardDef c, CardDef copyTarget)
         {
             AddLog($"▶ {c.Name}");
-            if (c.SelfDamage > 0) LoseHp(c.SelfDamage, "자해");
-            if (c.Block > 0) Block += c.Block;
+            if (c.SelfDamage > 0) LoseHp(c.SelfDamage, isSelf: true);
+            if (c.Block > 0) SetBlock(Block + c.Block);
             if (c.Thorns > 0) Thorns += c.Thorns;
-            if (c.Chips > 0) Player.Chips += c.Chips;
+            if (c.Chips > 0) AddChips(c.Chips);
             if (c.RerollTokens > 0) Player.RerollTokens += c.RerollTokens;
             if (c.ApRefund > 0) Ap += c.ApRefund;
             if (copyTarget != null)
             {
                 hand.Add(copyTarget); // 조커를 먼저 제거했으므로 항상 자리가 있다
                 AddLog($"  {copyTarget.Name} 복제");
+                Raise(new BattleEvent(BattleEventType.CardCopied, index: hand.Count - 1, card: copyTarget));
             }
             if (c.Damage > 0) ResolveAttack(c);
             if (c.Multiplier > 0f) PendingMultiplier *= c.Multiplier;
@@ -202,7 +219,8 @@ namespace SlotRogue.Core
             if (c.Chance > 0f && rng.NextDouble() >= c.Chance)
             {
                 AddLog("  불발!");
-                LoseHp(c.FailSelfDamage, "자해");
+                Raise(new BattleEvent(BattleEventType.GambleFailed, card: c));
+                LoseHp(c.FailSelfDamage, isSelf: true);
                 return;
             }
 
@@ -214,14 +232,26 @@ namespace SlotRogue.Core
         {
             int absorbed = Math.Min(Enemy.Block, amount);
             Enemy.Block -= absorbed;
-            Enemy.Hp = Math.Max(0, Enemy.Hp - (amount - absorbed));
+            int hpLoss = Math.Min(Enemy.Hp, amount - absorbed);
+            Enemy.Hp -= hpLoss;
             AddLog(absorbed > 0 ? $"  적에게 {amount} 피해 (방어 {absorbed} 흡수)" : $"  적에게 {amount} 피해");
+            Raise(new BattleEvent(BattleEventType.EnemyDamaged, amount: hpLoss, absorbed: absorbed, value: Enemy.Hp));
         }
 
-        void LoseHp(int amount, string reason)
+        /// <summary>방어를 무시하는 HP 감소 (자해 등).</summary>
+        void LoseHp(int amount, bool isSelf)
         {
-            Player.Hp = Math.Max(0, Player.Hp - amount);
-            AddLog($"  {reason}: HP -{amount}");
+            int loss = Math.Min(Player.Hp, amount);
+            Player.Hp -= loss;
+            AddLog($"  {(isSelf ? "자해" : "피격")}: HP -{amount}");
+            Raise(new BattleEvent(BattleEventType.PlayerDamaged, amount: loss, value: Player.Hp, isSelf: isSelf));
+        }
+
+        void SetBlock(int value)
+        {
+            if (Block == value) return;
+            Block = value;
+            Raise(new BattleEvent(BattleEventType.PlayerBlockChanged, value: Block));
         }
 
         // ───────────── 적 턴 / 턴 종료 ─────────────
@@ -232,8 +262,11 @@ namespace SlotRogue.Core
             var intent = Enemy.CurrentIntent;
             if (intent.Damage <= 0) return 0;
             if (NegateNextAttack) return 0;
-            return (int)Math.Round((intent.Damage + Enemy.Strength) * (1f - EnemyWeaken), MidpointRounding.AwayFromZero);
+            return RawEnemyDamage(intent);
         }
+
+        int RawEnemyDamage(Intent intent) =>
+            (int)Math.Round((intent.Damage + Enemy.Strength) * (1f - EnemyWeaken), MidpointRounding.AwayFromZero);
 
         public bool EndTurn()
         {
@@ -247,8 +280,13 @@ namespace SlotRogue.Core
         void EnemyAct()
         {
             var intent = Enemy.CurrentIntent;
-            Enemy.Block = 0;
+            if (Enemy.Block != 0)
+            {
+                Enemy.Block = 0;
+                Raise(new BattleEvent(BattleEventType.EnemyBlockChanged, value: 0));
+            }
             AddLog($"[{Enemy.Name}] {intent.Describe(Enemy.Strength)}");
+            Raise(new BattleEvent(BattleEventType.EnemyActing, amount: intent.Damage > 0 ? RawEnemyDamage(intent) : 0));
 
             if (intent.Damage > 0)
             {
@@ -256,14 +294,17 @@ namespace SlotRogue.Core
                 {
                     NegateNextAttack = false;
                     AddLog("  룰 개변: 공격 무력화!");
+                    Raise(new BattleEvent(BattleEventType.AttackNegated));
                 }
                 else
                 {
-                    int dmg = PreviewEnemyDamage();
+                    int dmg = RawEnemyDamage(intent);
                     int absorbed = Math.Min(Block, dmg);
-                    Block -= absorbed;
-                    if (dmg - absorbed > 0) LoseHp(dmg - absorbed, "피격");
-                    else AddLog($"  방어로 {absorbed} 전부 막음");
+                    if (absorbed > 0) SetBlock(Block - absorbed);
+                    int loss = Math.Min(Player.Hp, dmg - absorbed);
+                    Player.Hp -= loss;
+                    AddLog(loss > 0 ? $"  피격: HP -{loss}" : $"  방어로 {absorbed} 전부 막음");
+                    Raise(new BattleEvent(BattleEventType.PlayerDamaged, amount: loss, absorbed: absorbed, value: Player.Hp));
                     if (Thorns > 0)
                     {
                         AddLog("  반격!");
@@ -272,13 +313,23 @@ namespace SlotRogue.Core
                 }
             }
 
-            if (intent.Block > 0) Enemy.Block += intent.Block;
-            if (intent.Strength > 0) Enemy.Strength += intent.Strength;
+            if (intent.Block > 0)
+            {
+                Enemy.Block += intent.Block;
+                Raise(new BattleEvent(BattleEventType.EnemyBlockChanged, value: Enemy.Block));
+            }
+            if (intent.Strength > 0)
+            {
+                Enemy.Strength += intent.Strength;
+                Raise(new BattleEvent(BattleEventType.EnemyStrengthGained, amount: intent.Strength, value: Enemy.Strength));
+            }
             for (int i = 0; i < intent.Burn && hand.Count > 0; i++)
             {
                 int idx = rng.Next(hand.Count);
-                AddLog($"  손패 소각: {hand[idx].Name}");
+                var burned = hand[idx];
+                AddLog($"  손패 소각: {burned.Name}");
                 hand.RemoveAt(idx);
+                Raise(new BattleEvent(BattleEventType.CardBurned, index: idx, card: burned));
             }
 
             Enemy.Advance();
@@ -288,31 +339,37 @@ namespace SlotRogue.Core
         {
             Turn++;
             Ap = BaseAp;
-            Block = 0;
+            SetBlock(0);
             Thorns = 0;
             EnemyWeaken = 0f;
             HasSpun = false;
             lastResults.Clear();
             Phase = BattlePhase.Spin;
             AddLog($"── {Turn}턴 ──");
+            Raise(new BattleEvent(BattleEventType.TurnStarted, value: Turn));
         }
 
         bool CheckEnd()
         {
+            if (Phase == BattlePhase.Won || Phase == BattlePhase.Lost) return true;
             if (Player.Hp <= 0)
             {
                 Phase = BattlePhase.Lost;
                 AddLog("패배...");
+                Raise(new BattleEvent(BattleEventType.BattleLost));
                 return true;
             }
             if (Enemy.Hp <= 0)
             {
                 Phase = BattlePhase.Won;
                 AddLog($"{Enemy.Name} 격파!");
+                Raise(new BattleEvent(BattleEventType.BattleWon));
                 return true;
             }
             return false;
         }
+
+        void Raise(BattleEvent e) => EventRaised?.Invoke(e);
 
         void AddLog(string line)
         {

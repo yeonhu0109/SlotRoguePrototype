@@ -261,6 +261,51 @@ namespace SlotRogue.Tests
             Assert.AreEqual(BattlePhase.Lost, b.Phase);
         }
 
+        [Test]
+        public void Events_CollectOrder_AndEnemyAttack()
+        {
+            var b = NewBattle();
+            var events = new List<BattleEvent>();
+            b.EventRaised += events.Add;
+
+            SpinAndCollect(b, new[] { R, R, R }, new[] { S, S, G }, Miss1);
+            CollectionAssert.AreEqual(new[]
+            {
+                BattleEventType.Spun,
+                BattleEventType.Collected,
+                BattleEventType.CardGained,
+                BattleEventType.CardGained,
+                BattleEventType.ChipsChanged,
+                BattleEventType.JackpotGaugeChanged,
+            }, events.ConvertAll(e => e.Type));
+            Assert.AreEqual(2, events[1].Amount);
+            Assert.AreEqual("연발 사격+", events[2].Card.Name);
+            Assert.AreEqual(0, events[2].Index);
+
+            events.Clear();
+            b.PlayCard(1); // 칩 방벽: 방어 7
+            b.EndTurn();   // 적 공격 10 → 방어 7 흡수, HP -3
+            var hit = events.Find(e => e.Type == BattleEventType.PlayerDamaged);
+            Assert.AreEqual(3, hit.Amount);
+            Assert.AreEqual(7, hit.Absorbed);
+            Assert.AreEqual(57, hit.Value);
+            Assert.IsFalse(hit.IsSelf);
+            Assert.AreEqual(BattleEventType.TurnStarted, events[events.Count - 1].Type);
+        }
+
+        [Test]
+        public void Events_WinIsRaisedOnce()
+        {
+            var b = NewBattle(enemy: new Enemy("약골", 5, new Intent(damage: 1)));
+            int wins = 0;
+            b.EventRaised += e => { if (e.Type == BattleEventType.BattleWon) wins++; };
+            SpinAndCollect(b, new[] { R, R, G }, Miss1, Miss2);
+            b.PlayCard(0);
+            Assert.AreEqual(BattlePhase.Won, b.Phase);
+            Assert.AreEqual(1, wins);
+            Assert.IsFalse(b.EndTurn());
+        }
+
         static int CountByName(Battle b, string name)
         {
             int n = 0;

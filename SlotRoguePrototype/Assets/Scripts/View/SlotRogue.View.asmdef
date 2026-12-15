@@ -1,7 +1,7 @@
 {
     "name": "SlotRogue.View",
     "rootNamespace": "SlotRogue.View",
-    "references": ["SlotRogue.Core"],
+    "references": ["SlotRogue.Core", "UnityEngine.UI"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

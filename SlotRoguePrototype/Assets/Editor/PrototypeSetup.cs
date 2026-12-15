@@ -16,14 +16,30 @@ public static class PrototypeSetup
     public static void CreateMainScene()
     {
         Directory.CreateDirectory("Assets/Scenes");
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
     }
 
+    const string LitBasePath = "Assets/Resources/Materials/LitBase.mat";
+
+    /// <summary>
+    /// 런타임 Materials.Lit()이 복제하는 Standard 머티리얼. 이 에셋이 있어야 빌드에 Standard 셰이더가 포함된다.
+    /// </summary>
+    [MenuItem("SlotRogue/Ensure Runtime Assets")]
+    public static void EnsureRuntimeAssets()
+    {
+        if (File.Exists(LitBasePath)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(LitBasePath));
+        var mat = new UnityEngine.Material(UnityEngine.Shader.Find("Standard")) { name = "LitBase" };
+        AssetDatabase.CreateAsset(mat, LitBasePath);
+        AssetDatabase.SaveAssets();
+    }
+
     public static void BuildWindows()
     {
+        EnsureRuntimeAssets();
         if (!File.Exists(ScenePath)) CreateMainScene();
 
         string output = GetArg("-buildOutput") ?? "Builds/Windows/SlotRoguePrototype.exe";

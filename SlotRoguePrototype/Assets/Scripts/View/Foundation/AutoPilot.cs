@@ -1,0 +1,124 @@
+using System;
+using System.Collections;
+using System.IO;
+using SlotRogue.Core;
+using UnityEngine;
+
+namespace SlotRogue.View
+{
+    /// <summary>
+    /// 검증용 자동 플레이 + 스크린샷. 명령줄 인자로만 켜진다 (일반 플레이에는 영향 없음).
+    ///   -autopilot              : 자동으로 스핀/정산/카드 사용/턴 종료/보상 선택
+    ///   -autopilotDelay 0.5     : 행동 사이 대기(초)
+    ///   -shotDir "경로"         : 행동 직후(연출 중)와 연출 종료 후 화면을 PNG로 저장
+    ///   -shotCount 20           : 저장할 최대 장수. 다 찍으면 앱 종료
+    /// </summary>
+    public sealed class AutoPilot : MonoBehaviour
+    {
+        GameController game;
+        float delay = 0.5f;
+        string shotDir;
+        int shotCount = 20;
+        int shotIndex;
+
+        public static void InstallIfRequested(GameController game)
+        {
+            if (!HasArg("-autopilot") && GetArg("-shotDir") == null) return;
+            var pilot = game.gameObject.AddComponent<AutoPilot>();
+            pilot.game = game;
+            if (float.TryParse(GetArg("-autopilotDelay"), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var d)) pilot.delay = d;
+            pilot.shotDir = GetArg("-shotDir");
+            if (int.TryParse(GetArg("-shotCount"), out var n)) pilot.shotCount = n;
+            if (pilot.shotDir != null) Directory.CreateDirectory(pilot.shotDir);
+        }
+
+        IEnumerator Start()
+        {
+            yield return new WaitForSeconds(1f);
+            yield return Shot("start");
+            bool drive = HasArg("-autopilot");
+            while (true)
+            {
+                while (game.InputLocked) yield return null;
+                yield return new WaitForSeconds(delay);
+                if (!drive) { yield return Shot("idle"); continue; }
+
+                string action = Act();
+                // 연출 도중 한 장, 연출이 끝난 뒤 한 장
+                yield return new WaitForSeconds(0.25f);
+                if (game.InputLocked) yield return Shot(action + "_mid");
+                while (game.InputLocked) yield return null;
+                yield return Shot(action);
+            }
+        }
+
+        string Act()
+        {
+            var run = game.Run;
+            var b = game.Battle;
+            switch (run.Phase)
+            {
+                case RunPhase.Reward:
+                    game.RequestTakeSymbol(run.RewardChoices[0]);
+                    return "reward";
+                case RunPhase.Victory:
+                case RunPhase.Defeat:
+                    game.RequestNewRun();
+                    return "newrun";
+            }
+
+            if (b.Phase == BattlePhase.Spin)
+            {
+                if (!b.HasSpun) { game.RequestSpin(); return "spin"; }
+                if (b.LastResults.Count == 0 && b.CanReroll && PaylineEvaluator.Evaluate(b.Slot).Count == 0)
+                {
+                    game.RequestReroll();
+                    return "reroll";
+                }
+                game.RequestCollect();
+                return "collect";
+            }
+
+            for (int i = 0; i < b.Hand.Count; i++)
+            {
+                if (!b.CanPlay(i)) continue;
+                var card = b.Hand[i];
+                if (card.CopiesCard)
+                {
+                    for (int t = 0; t < b.Hand.Count; t++)
+                        if (t != i && Battle.IsValidCopyTarget(b.Hand[t])) { game.RequestPlayCard(i, t); return "copy"; }
+                    continue;
+                }
+                game.RequestPlayCard(i);
+                return "play";
+            }
+            game.RequestEndTurn();
+            return "endturn";
+        }
+
+        IEnumerator Shot(string label)
+        {
+            if (shotDir == null) yield break;
+            yield return new WaitForEndOfFrame();
+            string path = Path.Combine(shotDir, $"{shotIndex:000}_{label}.png");
+            ScreenCapture.CaptureScreenshot(path);
+            shotIndex++;
+            if (shotIndex >= shotCount)
+            {
+                yield return null;
+                yield return null; // 캡처 파일 기록 대기
+                Application.Quit();
+            }
+        }
+
+        static bool HasArg(string name) => Array.IndexOf(Environment.GetCommandLineArgs(), name) >= 0;
+
+        static string GetArg(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+    }
+}
