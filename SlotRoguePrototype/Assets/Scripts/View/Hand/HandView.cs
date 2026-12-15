@@ -808,7 +808,7 @@ namespace SlotRogue.View
         }
 
         /// <summary>슬롯 머신 배출구 (카드 출발점).</summary>
-        Vector2 VentPos() => LayerToCards(Rig.WorldToLayer(Rig.SlotAnchor.position + new Vector3(0f, 0.6f, -0.3f), Rig.HandLayer));
+        Vector2 VentPos() => LayerToCards(Rig.WorldToLayer(Rig.SlotAnchor.TransformPoint(SlotMachineView.CardExitLocal), Rig.HandLayer));
 
         /// <summary>딜러 가슴께 (공격 카드 목적지).</summary>
         Vector2 DealerPos() => LayerToCards(Rig.WorldToLayer(Rig.DealerAnchor.position + new Vector3(0f, 1.2f, 0f), Rig.HandLayer));
