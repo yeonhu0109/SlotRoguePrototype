@@ -1,0 +1,40 @@
+# Unity 생성물
+SlotRoguePrototype/[Ll]ibrary/
+SlotRoguePrototype/[Tt]emp/
+SlotRoguePrototype/[Oo]bj/
+SlotRoguePrototype/[Bb]uild/
+SlotRoguePrototype/[Bb]uilds/
+SlotRoguePrototype/[Ll]ogs/
+SlotRoguePrototype/[Uu]ser[Ss]ettings/
+SlotRoguePrototype/[Mm]emoryCaptures/
+SlotRoguePrototype/[Rr]ecordings/
+
+# IDE / 자동 생성 솔루션
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Unity 크래시/기타
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+crashlytics-build.properties
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
