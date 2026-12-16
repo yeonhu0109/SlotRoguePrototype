@@ -27,10 +27,12 @@ namespace SlotRogue.View
         public event Action<Battle> BattleStarted;
         /// <summary>Core 전투 이벤트 중계 (연출 트리거).</summary>
         public event Action<BattleEvent> BattleEventRaised;
-        /// <summary>런 페이즈 변경 (Battle → Reward/Victory/Defeat, Reward → Battle).</summary>
+        /// <summary>런 페이즈 변경 (Battle → Shop/Victory/Defeat, Shop → Battle).</summary>
         public event Action<RunPhase> RunPhaseChanged;
         /// <summary>요청 하나가 처리된 직후. 상태 기반 UI 갱신용.</summary>
         public event Action StateChanged;
+        /// <summary>상점 구매 성공 (진열 인덱스). 구매 연출용.</summary>
+        public event Action<int> ItemBought;
 
         readonly List<GameModule> modules = new List<GameModule>();
         Battle boundBattle;
@@ -78,9 +80,23 @@ namespace SlotRogue.View
         public bool RequestPlayCard(int handIndex, int copyTargetIndex = -1) => DoBattle(() => Battle.PlayCard(handIndex, copyTargetIndex));
         public bool RequestEndTurn() => DoBattle(() => Battle.EndTurn());
 
-        public bool RequestTakeSymbol(SymbolType symbol) => DoReward(() => Run.TakeSymbol(symbol));
-        public bool RequestRemoveSymbol(SymbolType symbol) => DoReward(() => Run.RemoveSymbol(symbol));
-        public bool RequestSkipReward() => DoReward(() => Run.SkipReward());
+        /// <summary>상점 진열 상품 구매. 성공 시 <see cref="ItemBought"/>(진열 인덱스).</summary>
+        public bool RequestBuy(int index)
+        {
+            if (InputLocked || Run.Phase != RunPhase.Shop || !Run.Buy(index)) return false;
+            ItemBought?.Invoke(index);
+            AfterAction();
+            return true;
+        }
+
+        /// <summary>상점을 떠나 다음 층 전투로.</summary>
+        public bool RequestLeaveShop()
+        {
+            if (InputLocked || Run.Phase != RunPhase.Shop) return false;
+            Run.LeaveShop();
+            AfterAction();
+            return true;
+        }
 
         public bool RequestNewRun()
         {
@@ -95,14 +111,6 @@ namespace SlotRogue.View
             bool ok = action();
             if (ok) AfterAction();
             return ok;
-        }
-
-        bool DoReward(Action action)
-        {
-            if (InputLocked || Run.Phase != RunPhase.Reward) return false;
-            action();
-            AfterAction();
-            return true;
         }
 
         void StartNewRun()

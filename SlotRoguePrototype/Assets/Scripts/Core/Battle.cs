@@ -43,6 +43,8 @@ namespace SlotRogue.Core
         public bool NegateNextAttack { get; private set; }
         public int JackpotGauge { get; private set; }
         public bool HasSpun { get; private set; }
+        /// <summary>단골 손님 유물: 이번 턴 무료 리롤이 남았는가.</summary>
+        public bool FreeRerollAvailable { get; private set; }
         public bool IsOver => Phase == BattlePhase.Won || Phase == BattlePhase.Lost;
 
         public Battle(PlayerState player, Enemy enemy, IRandom rng)
@@ -51,6 +53,7 @@ namespace SlotRogue.Core
             Enemy = enemy;
             this.rng = rng;
             StartTurn();
+            if (Player.HasRelic(RelicType.SteelVest)) Block = RelicDatabase.SteelVestBlock; // 구독 전이라 이벤트 없음
         }
 
         // ───────────── 스핀 페이즈 ─────────────
@@ -66,13 +69,14 @@ namespace SlotRogue.Core
 
         public bool CanReroll =>
             Phase == BattlePhase.Spin && HasSpun &&
-            (Player.RerollTokens > 0 || Player.Chips >= RerollChipCost);
+            (FreeRerollAvailable || Player.RerollTokens > 0 || Player.Chips >= RerollChipCost);
 
-        /// <summary>리롤 토큰이 있으면 토큰을, 없으면 칩을 소모하고 그리드 전체를 다시 굴린다.</summary>
+        /// <summary>무료 리롤(단골 손님) → 리롤 토큰 → 칩 순서로 소모하고 그리드 전체를 다시 굴린다.</summary>
         public bool Reroll()
         {
             if (!CanReroll) return false;
-            if (Player.RerollTokens > 0) Player.RerollTokens--;
+            if (FreeRerollAvailable) FreeRerollAvailable = false;
+            else if (Player.RerollTokens > 0) Player.RerollTokens--;
             else AddChips(-RerollChipCost);
             Slot.Spin(Player.Pool, rng);
             Raise(new BattleEvent(BattleEventType.Rerolled, value: Player.Chips));
@@ -90,13 +94,15 @@ namespace SlotRogue.Core
             int threeMatches = 0;
             foreach (var r in lines)
             {
-                bool upgraded = r.Count >= 3;
-                if (upgraded) threeMatches++;
-                cards.Add(CardDatabase.Get(r.Symbol, upgraded));
+                bool three = r.Count >= 3;
+                if (three) threeMatches++;
+                cards.Add(CardDatabase.Get(r.Symbol, three || Player.UpgradedSymbols.Contains(r.Symbol)));
             }
             int fits = Math.Max(0, Math.Min(cards.Count, HandLimit - hand.Count));
             int bonusChips = lines.Count >= 2 ? lines.Count : 0;
+            if (Player.HasRelic(RelicType.LuckyCoin)) bonusChips += RelicDatabase.LuckyCoinChips * threeMatches;
             int gaugeGain = threeMatches + (lines.Count >= 2 ? lines.Count - 1 : 0);
+            if (Player.HasRelic(RelicType.JackpotLamp)) gaugeGain += threeMatches;
             bool jackpot = gaugeGain > 0 && JackpotGauge + gaugeGain >= JackpotMax;
             return new CollectPreview(lines, cards, fits, bonusChips, gaugeGain, jackpot);
         }
@@ -119,7 +125,7 @@ namespace SlotRogue.Core
             if (preview.BonusChips > 0)
             {
                 AddChips(preview.BonusChips);
-                AddLog($"{lines}라인 동시 적중! 칩 +{preview.BonusChips}");
+                AddLog($"보너스 칩 +{preview.BonusChips}");
             }
 
             if (preview.GaugeGain > 0)
@@ -222,7 +228,10 @@ namespace SlotRogue.Core
             if (c.EnemyWeaken > 0f) EnemyWeaken = Math.Max(EnemyWeaken, c.EnemyWeaken);
             if (c.NegateAttack) NegateNextAttack = true;
             for (int i = 0; i < c.Draw; i++)
-                AddCardToHand(CardDatabase.Get(Player.Pool[rng.Next(Player.Pool.Count)], false));
+            {
+                var s = Player.Pool[rng.Next(Player.Pool.Count)];
+                AddCardToHand(CardDatabase.Get(s, Player.UpgradedSymbols.Contains(s)));
+            }
         }
 
         void ResolveAttack(CardDef c)
@@ -238,7 +247,8 @@ namespace SlotRogue.Core
                 return;
             }
 
-            int dmg = (int)Math.Round(c.Damage * mult, MidpointRounding.AwayFromZero);
+            int baseDamage = c.Damage + (Player.HasRelic(RelicType.AmmoBelt) ? RelicDatabase.AmmoBeltDamage : 0);
+            int dmg = (int)Math.Round(baseDamage * mult, MidpointRounding.AwayFromZero);
             DealDamageToEnemy(dmg);
         }
 
@@ -357,6 +367,7 @@ namespace SlotRogue.Core
             Thorns = 0;
             EnemyWeaken = 0f;
             HasSpun = false;
+            FreeRerollAvailable = Player.HasRelic(RelicType.RegularCustomer);
             lastResults.Clear();
             Phase = BattlePhase.Spin;
             AddLog($"── {Turn}턴 ──");

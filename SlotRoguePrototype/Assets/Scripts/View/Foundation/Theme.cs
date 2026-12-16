@@ -82,6 +82,23 @@ namespace SlotRogue.View
             return m;
         }
 
+        /// <summary>
+        /// 픽셀 텍스처를 입힌 조명 머티리얼 (저해상도 3D 표면: 벽·바닥·테이블·캐비닛).
+        /// 텍스처는 Point 필터로 바꾼다. tiling으로 반복 횟수를 정한다.
+        /// </summary>
+        public static Material PixelLit(Texture texture, Color tint, Vector2 tiling = default, float smoothness = 0.1f, float metallic = 0f)
+        {
+            var m = Lit(tint, metallic, smoothness);
+            if (texture != null)
+            {
+                texture.filterMode = FilterMode.Point;
+                texture.wrapMode = TextureWrapMode.Repeat;
+                m.mainTexture = texture;
+                m.mainTextureScale = tiling == default ? Vector2.one : tiling;
+            }
+            return m;
+        }
+
         public static Material Unlit(Color color, Texture texture = null)
         {
             var m = new Material(Shader.Find("Sprites/Default")) { color = color };

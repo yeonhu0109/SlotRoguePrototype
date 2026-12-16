@@ -54,18 +54,28 @@ namespace SlotRogue.View
             }
         }
 
+        int shopVisit = -1;
+
         string Act()
         {
             var run = game.Run;
             var b = game.Battle;
             switch (run.Phase)
             {
-                case RunPhase.Reward:
-                    game.RequestTakeSymbol(run.RewardChoices[0]);
-                    return "reward";
+                case RunPhase.Shop:
+                    // 방문마다 살 수 있는 것 하나(가장 앞 진열)를 사고 떠난다
+                    if (shopVisit != run.Floor)
+                    {
+                        shopVisit = run.Floor;
+                        for (int i = 0; i < run.Shop.Items.Count; i++)
+                            if (run.CanBuy(i)) { game.RequestBuy(i); return "buy"; }
+                    }
+                    game.RequestLeaveShop();
+                    return "leave";
                 case RunPhase.Victory:
                 case RunPhase.Defeat:
                     game.RequestNewRun();
+                    shopVisit = -1;
                     return "newrun";
             }
 

@@ -10,6 +10,13 @@ namespace SlotRogue.Core
         public int Chips { get; set; }
         public int RerollTokens { get; set; }
 
+        /// <summary>보유 유물 (상점에서 구매).</summary>
+        public List<RelicType> Relics { get; } = new List<RelicType>();
+        /// <summary>강화된 심볼: 2매치여도 강화 카드를 준다.</summary>
+        public HashSet<SymbolType> UpgradedSymbols { get; } = new HashSet<SymbolType>();
+
+        public bool HasRelic(RelicType r) => Relics.Contains(r);
+
         /// <summary>릴에 장착된 심볼 풀(= 덱). 중복 수가 곧 등장 가중치.</summary>
         public List<SymbolType> Pool { get; } = new List<SymbolType>();
 
@@ -119,23 +126,29 @@ namespace SlotRogue.Core
         }
     }
 
-    public enum RunPhase { Battle, Reward, Victory, Defeat }
+    public enum RunPhase { Battle, Shop, Victory, Defeat }
 
-    /// <summary>3연전 런. 전투 승리 시 보상: 심볼 추가(×2) / 심볼 1개 제거 / 건너뛰기.</summary>
+    /// <summary>3연전 런. 전투 승리 → 칩 보상 + 상점(유물·심볼 추가/강화/제거) → 다음 층.</summary>
     public sealed class Run
     {
         public const int RewardHeal = 10;
         public const int CopiesPerReward = 2;
         public const int MinPoolSize = 6;
+        public const int WinChipsBase = 8;
+        public const int WinChipsPerFloor = 4;
 
         readonly IRandom rng;
-        readonly List<SymbolType> rewardChoices = new List<SymbolType>();
 
         public PlayerState Player { get; }
         public Battle Battle { get; private set; }
         public int Floor { get; private set; }
         public RunPhase Phase { get; private set; }
-        public IReadOnlyList<SymbolType> RewardChoices => rewardChoices;
+        /// <summary>현재 상점. Shop 페이즈에서만 유효.</summary>
+        public Shop Shop { get; private set; }
+        /// <summary>직전 승리로 받은 칩.</summary>
+        public int LastWinChips { get; private set; }
+
+        public static int WinChips(int floor) => WinChipsBase + WinChipsPerFloor * floor;
 
         public Run(IRandom rng)
         {
@@ -151,51 +164,61 @@ namespace SlotRogue.Core
             if (Battle.Phase == BattlePhase.Lost) Phase = RunPhase.Defeat;
             else if (Battle.Phase == BattlePhase.Won)
             {
+                if (Player.HasRelic(RelicType.BloodRing))
+                    Player.Hp = System.Math.Min(Player.MaxHp, Player.Hp + RelicDatabase.BloodRingHeal);
                 if (Floor >= EnemyRoster.Count - 1) Phase = RunPhase.Victory;
                 else
                 {
-                    Phase = RunPhase.Reward;
-                    RollRewards();
+                    LastWinChips = WinChips(Floor);
+                    Player.Chips += LastWinChips;
+                    Shop = new Shop(Player, rng);
+                    Phase = RunPhase.Shop;
                 }
             }
         }
 
-        public bool CanRemove(SymbolType s) => Phase == RunPhase.Reward && Player.Pool.Count > MinPoolSize && Player.Pool.Contains(s);
+        public bool CanRemove(SymbolType s) => Player.Pool.Count > MinPoolSize && Player.Pool.Contains(s);
 
-        public void TakeSymbol(SymbolType s)
+        public bool CanBuy(int index)
         {
-            if (Phase != RunPhase.Reward || !rewardChoices.Contains(s)) return;
-            PlayerState.AddCopies(Player.Pool, s, CopiesPerReward);
-            NextFloor();
-        }
-
-        public void RemoveSymbol(SymbolType s)
-        {
-            if (!CanRemove(s)) return;
-            Player.Pool.Remove(s);
-            NextFloor();
-        }
-
-        public void SkipReward()
-        {
-            if (Phase == RunPhase.Reward) NextFloor();
-        }
-
-        void RollRewards()
-        {
-            rewardChoices.Clear();
-            var all = new List<SymbolType>((SymbolType[])System.Enum.GetValues(typeof(SymbolType)));
-            for (int i = 0; i < 3 && all.Count > 0; i++)
+            if (Phase != RunPhase.Shop || index < 0 || index >= Shop.Items.Count) return false;
+            var item = Shop.Items[index];
+            if (item.Sold || Player.Chips < item.Price) return false;
+            switch (item.Kind)
             {
-                int idx = rng.Next(all.Count);
-                rewardChoices.Add(all[idx]);
-                all.RemoveAt(idx);
+                case ShopItemKind.Relic: return !Player.HasRelic(item.Relic);
+                case ShopItemKind.UpgradeSymbol: return !Player.UpgradedSymbols.Contains(item.Symbol);
+                case ShopItemKind.RemoveSymbol: return CanRemove(item.Symbol);
+                default: return true;
             }
+        }
+
+        public bool Buy(int index)
+        {
+            if (!CanBuy(index)) return false;
+            var item = Shop.Items[index];
+            Player.Chips -= item.Price;
+            item.Sold = true;
+            switch (item.Kind)
+            {
+                case ShopItemKind.Relic: Player.Relics.Add(item.Relic); break;
+                case ShopItemKind.AddSymbol: PlayerState.AddCopies(Player.Pool, item.Symbol, CopiesPerReward); break;
+                case ShopItemKind.UpgradeSymbol: Player.UpgradedSymbols.Add(item.Symbol); break;
+                case ShopItemKind.RemoveSymbol: Player.Pool.Remove(item.Symbol); break;
+            }
+            return true;
+        }
+
+        /// <summary>상점을 떠나 다음 층 전투를 시작한다.</summary>
+        public void LeaveShop()
+        {
+            if (Phase == RunPhase.Shop) NextFloor();
         }
 
         void NextFloor()
         {
             Player.Hp = System.Math.Min(Player.MaxHp, Player.Hp + RewardHeal);
+            Shop = null;
             Floor++;
             StartBattle();
         }

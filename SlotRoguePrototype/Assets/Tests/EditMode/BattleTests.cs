@@ -362,19 +362,21 @@ namespace SlotRogue.Tests
     public class RunTests
     {
         [Test]
-        public void WinningBattle_GoesToReward_ThenNextFloor()
+        public void WinningBattle_GoesToShop_WithChips_ThenNextFloor()
         {
             var run = new Run(new ScriptedRandom());
+            int chips = run.Player.Chips;
             ForceWin(run);
+            int afterBattle = run.Player.Chips;
             run.Refresh();
-            Assert.AreEqual(RunPhase.Reward, run.Phase);
-            Assert.AreEqual(3, run.RewardChoices.Count);
+            Assert.AreEqual(RunPhase.Shop, run.Phase);
+            Assert.AreEqual(afterBattle + Run.WinChips(0), run.Player.Chips);
+            Assert.AreEqual(Shop.RelicSlots + Shop.AddSlots + 2, run.Shop.Items.Count);
 
-            int before = run.Player.Pool.Count;
-            run.TakeSymbol(run.RewardChoices[0]);
-            Assert.AreEqual(before + Run.CopiesPerReward, run.Player.Pool.Count);
+            run.LeaveShop();
             Assert.AreEqual(1, run.Floor);
             Assert.AreEqual(RunPhase.Battle, run.Phase);
+            Assert.IsNull(run.Shop);
         }
 
         [Test]
@@ -385,15 +387,24 @@ namespace SlotRogue.Tests
             {
                 ForceWin(run);
                 run.Refresh();
-                run.SkipReward();
+                run.LeaveShop();
             }
             ForceWin(run);
             run.Refresh();
             Assert.AreEqual(RunPhase.Victory, run.Phase);
         }
 
+        internal static Run RunInShop()
+        {
+            var run = new Run(new ScriptedRandom());
+            ForceWin(run);
+            run.Refresh();
+            Assert.AreEqual(RunPhase.Shop, run.Phase);
+            return run;
+        }
+
         /// <summary>러시안 룰렛 3매치 카드를 반복 사용해 적을 쓰러뜨린다 (ScriptedRandom 기본값 0.0 → 항상 성공).</summary>
-        static void ForceWin(Run run)
+        internal static void ForceWin(Run run)
         {
             var b = run.Battle;
             var rr = SymbolType.RussianRoulette;
