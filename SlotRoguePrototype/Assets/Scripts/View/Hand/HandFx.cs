@@ -50,14 +50,12 @@ namespace SlotRogue.View
                 float a = (i + UnityEngine.Random.Range(-0.3f, 0.3f)) / count * Mathf.PI * 2f;
                 var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 float dist = radius * UnityEngine.Random.Range(0.6f, 1.1f);
-                float sz = size * UnityEngine.Random.Range(0.7f, 1.2f);
-                float spin = UnityEngine.Random.Range(-180f, 180f);
+                float sz = 42f; // 픽셀 별 7텍셀 × 6단위
                 var img = Make("FxStar", HandArt.Star, color, worldPos, new Vector2(sz, sz));
                 var start = img.rectTransform.anchoredPosition;
                 host.StartCoroutine(Run(img.gameObject, duration * UnityEngine.Random.Range(0.8f, 1f), t =>
                 {
                     img.rectTransform.anchoredPosition = start + dir * dist * Ease.OutCubic(t);
-                    img.rectTransform.localEulerAngles = new Vector3(0f, 0f, spin * t);
                     float pop = t < 0.2f ? t / 0.2f : 1f - (t - 0.2f) / 0.8f;
                     img.rectTransform.localScale = Vector3.one * Mathf.Max(0.05f, pop);
                     img.color = new Color(color.r, color.g, color.b, Mathf.Clamp01(pop * 1.4f));
@@ -72,7 +70,7 @@ namespace SlotRogue.View
             {
                 var offset = new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f) * area.x, UnityEngine.Random.Range(-0.5f, 0.5f) * area.y);
                 var vel = new Vector2(UnityEngine.Random.Range(-40f, 40f), UnityEngine.Random.Range(90f, 220f));
-                float sz = UnityEngine.Random.Range(10f, 24f);
+                float sz = SceneRig.PixelScale * UnityEngine.Random.Range(2, 5); // 6단위 격자 크기
                 var col = Color.Lerp(new Color(1f, 0.75f, 0.25f), new Color(1f, 0.25f, 0.08f), UnityEngine.Random.value);
                 var img = Make("FxEmber", ProceduralArt.SoftGlow, col, worldPos, new Vector2(sz, sz));
                 var start = img.rectTransform.anchoredPosition + offset;
@@ -95,17 +93,15 @@ namespace SlotRogue.View
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             var label = UIFactory.Text(root, "Label", text, fontSize, color);
-            label.fontStyle = FontStyle.Bold;
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.rectTransform.sizeDelta = new Vector2(240f, fontSize * 1.4f);
-            var outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
-            outline.effectDistance = new Vector2(2f, -2f);
+            HudUI.PixelShadow(label);
             if (icon != null)
             {
+                // 픽셀 아이콘은 원본 텍셀 × 3단위 (반 배율, 글자 크기와 비슷하게)
                 var img = UIFactory.Image(root, "Icon", Color.white, icon, false);
                 img.raycastTarget = false;
-                img.rectTransform.sizeDelta = new Vector2(fontSize * 1.5f, fontSize * 1.5f);
+                img.rectTransform.sizeDelta = icon.rect.size * (SceneRig.PixelScale * 0.5f);
                 img.rectTransform.anchoredPosition = new Vector2(-fontSize * 2.2f, 0f);
                 label.rectTransform.anchoredPosition = new Vector2(fontSize * 0.6f, 0f);
             }
@@ -123,7 +119,6 @@ namespace SlotRogue.View
         public void Sweep(Vector3 fromWorld, Vector3 toWorld, Color color, Vector2 size, float duration)
         {
             var img = Make("FxSweep", HandArt.Stripe, color, fromWorld, size);
-            img.rectTransform.localEulerAngles = new Vector3(0f, 0f, -18f);
             var from = img.rectTransform.anchoredPosition;
             img.rectTransform.position = toWorld;
             var to = img.rectTransform.anchoredPosition;

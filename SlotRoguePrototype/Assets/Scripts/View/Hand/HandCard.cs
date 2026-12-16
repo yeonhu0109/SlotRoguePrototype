@@ -13,11 +13,11 @@ namespace SlotRogue.View
     /// </summary>
     public sealed class HandCard : MonoBehaviour
     {
-        public const float Width = 170f;
-        public const float Height = 240f;
+        /// <summary>픽셀 카드 28×44 텍셀 × 6.</summary>
+        public const float Width = HandArt.CardW * SceneRig.PixelScale;
+        public const float Height = HandArt.CardH * SceneRig.PixelScale;
 
-        static readonly Color FrameColor = new Color(0.42f, 0.31f, 0.16f);
-        static readonly Color BodyBase = new Color(0.035f, 0.03f, 0.04f);
+        const int Px = SceneRig.PixelScale;
         static readonly Color DescColor = new Color(0.86f, 0.83f, 0.78f);
         static readonly Color BadgeReady = new Color(0.07f, 0.42f, 0.38f);
         static readonly Color BadgeBlocked = new Color(0.55f, 0.06f, 0.08f);
@@ -49,10 +49,10 @@ namespace SlotRogue.View
         public HandBadge Badge = HandBadge.Neutral;
 
         CanvasGroup group;
-        Image glow, shadow, frame, body, topTint, artWindow, artGlow, icon, shine, innerLine, divider;
+        Image glow, shadow, face, icon, sparkle;
         Image badgeRing, badgeFill, dim, flash;
         Text nameText, descText, typeText, costText, keyText;
-        float scaleVel, dimCur, glowCur, shakeTime, shakePower, shineClock, badgeFlash;
+        float scaleVel, dimCur, glowCur, shakeTime, shakePower, sparkleClock, badgeFlash;
         Color flashColor;
         float flashAlpha;
         int shownKey = -1;
@@ -69,68 +69,60 @@ namespace SlotRogue.View
             return card;
         }
 
+        /// <summary>텍셀 좌표(카드 왼쪽 아래 원점) → 카드 중심 기준 캔버스 단위.</summary>
+        static Vector2 Tex(float x, float y) => new Vector2((x - HandArt.CardW * 0.5f) * Px, (y - HandArt.CardH * 0.5f) * Px);
+
         void BuildVisuals()
         {
             group = gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
 
-            glow = Img(Rect, "Glow", Color.clear, ProceduralArt.SoftGlow, new Vector2(Width * 1.75f, Height * 1.5f));
-            shadow = Img(Rect, "Shadow", new Color(0f, 0f, 0f, 0.55f), ProceduralArt.RoundedRect, new Vector2(Width + 6f, Height + 6f));
-            shadow.rectTransform.anchoredPosition = new Vector2(5f, -9f);
+            glow = Img(Rect, "Glow", Color.clear, ProceduralArt.SoftGlow, new Vector2(Width + 96f, Height + 96f));
+            shadow = Img(Rect, "Shadow", new Color(0f, 0f, 0f, 0.5f), HandArt.CardShape, new Vector2(Width, Height));
+            shadow.rectTransform.anchoredPosition = new Vector2(Px, -Px * 2);
 
-            frame = Img(Rect, "Frame", FrameColor, ProceduralArt.RoundedRect, new Vector2(Width, Height));
-            body = Img(Rect, "Body", BodyBase, ProceduralArt.RoundedRect, new Vector2(Width - 8f, Height - 8f));
-            body.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            face = Img(Rect, "Face", Color.white, null, new Vector2(Width, Height));
 
-            topTint = Img(body.rectTransform, "TopTint", Color.clear, HandArt.FadeDown, new Vector2(Width, 120f), false);
-            topTint.rectTransform.anchoredPosition = new Vector2(0f, Height * 0.5f - 60f);
-            var bottomShade = Img(body.rectTransform, "BottomShade", new Color(0f, 0f, 0f, 0.55f), HandArt.FadeUp, new Vector2(Width, 110f), false);
-            bottomShade.rectTransform.anchoredPosition = new Vector2(0f, -Height * 0.5f + 55f);
+            // 심볼 아이콘: 18×18 텍셀을 1배(108단위)로 그림 창 가운데에
+            var w = HandArt.ArtWindow;
+            icon = Img(Rect, "Icon", Color.white, null, new Vector2(ProceduralArt.PixelIconSize * Px, ProceduralArt.PixelIconSize * Px));
+            icon.rectTransform.anchoredPosition = Tex(w.x + w.width * 0.5f, w.y + w.height * 0.5f);
 
-            artWindow = Img(body.rectTransform, "ArtWindow", new Color(0.015f, 0.012f, 0.018f, 0.92f), ProceduralArt.RoundedRect, new Vector2(144f, 100f));
-            artWindow.rectTransform.anchoredPosition = new Vector2(0f, 39f);
-            artWindow.pixelsPerUnitMultiplier = 2f;
-            artGlow = Img(artWindow.rectTransform, "ArtGlow", Color.clear, ProceduralArt.SoftGlow, new Vector2(170f, 150f), false);
-            icon = Img(artWindow.rectTransform, "Icon", Color.white, null, new Vector2(88f, 88f), false);
-            var artLine = Img(artWindow.rectTransform, "ArtLine", new Color(0f, 0f, 0f, 0.6f), HandArt.OutlineRect, new Vector2(144f, 100f));
-            artLine.pixelsPerUnitMultiplier = 2f;
-
-            shine = Img(body.rectTransform, "Shine", new Color(1f, 0.93f, 0.7f, 0.32f), HandArt.Stripe, new Vector2(54f, 420f), false);
-            shine.rectTransform.localEulerAngles = new Vector3(0f, 0f, -24f);
-
-            innerLine = Img(Rect, "InnerLine", Color.clear, HandArt.OutlineRect, new Vector2(Width - 16f, Height - 16f));
-            innerLine.pixelsPerUnitMultiplier = 1.4f;
-
-            nameText = Txt("Name", 21, Theme.Text, new Vector2(0f, -27f), new Vector2(152f, 30f), FontStyle.Bold);
+            var n = HandArt.NameBand;
+            nameText = Txt("Name", 22, Theme.Text, Tex(HandArt.CardW * 0.5f, n.y + n.height * 0.5f), new Vector2(n.width * Px, n.height * Px));
             nameText.resizeTextForBestFit = true;
-            nameText.resizeTextMinSize = 14;
-            nameText.resizeTextMaxSize = 21;
+            nameText.resizeTextMinSize = 16;
+            nameText.resizeTextMaxSize = 22;
 
-            divider = Img(Rect, "Divider", Color.clear, HandArt.Stripe, new Vector2(130f, 2f), false);
-            divider.rectTransform.anchoredPosition = new Vector2(0f, -45f);
-
-            descText = Txt("Desc", 16, DescColor, new Vector2(0f, -77f), new Vector2(146f, 56f), FontStyle.Normal);
-            descText.alignment = TextAnchor.UpperCenter;
-            descText.lineSpacing = 0.95f;
+            var d = HandArt.DescBand;
+            descText = Txt("Desc", 16, DescColor, Tex(HandArt.CardW * 0.5f, d.y + d.height * 0.5f), new Vector2(d.width * Px - 6f, d.height * Px));
+            descText.alignment = TextAnchor.MiddleCenter;
+            descText.lineSpacing = 1f;
             descText.verticalOverflow = VerticalWrapMode.Truncate;
             descText.resizeTextForBestFit = true;
             descText.resizeTextMinSize = 11;
             descText.resizeTextMaxSize = 16;
 
-            typeText = Txt("Type", 15, Theme.TextDim, new Vector2(48f, 104f), new Vector2(60f, 20f), FontStyle.Bold);
-            keyText = Txt("Key", 13, new Color(1f, 1f, 1f, 0.35f), new Vector2(68f, -108f), new Vector2(24f, 18f), FontStyle.Bold);
+            typeText = Txt("Type", 16, Theme.TextDim, Tex(19.5f, w.yMax - 2f), new Vector2(54f, 18f));
+            keyText = Txt("Key", 16, new Color(1f, 1f, 1f, 0.35f), Tex(HandArt.CardW - 4f, 4f), new Vector2(24f, 18f));
 
-            badgeRing = Img(Rect, "BadgeRing", FrameColor, HandArt.Ring, new Vector2(52f, 52f), false);
-            badgeRing.rectTransform.anchoredPosition = new Vector2(-Width * 0.5f + 22f, Height * 0.5f - 22f);
-            badgeFill = Img(badgeRing.rectTransform, "BadgeFill", BadgeNeutral, ProceduralArt.Circle, new Vector2(42f, 42f), false);
-            costText = UIFactory.Text(badgeRing.rectTransform, "Cost", "1", 28, Color.white);
-            costText.fontStyle = FontStyle.Bold;
-            costText.rectTransform.sizeDelta = new Vector2(52f, 52f);
-            AddShadow(costText.gameObject);
+            // 비용 배지: 왼쪽 위 모서리 (그림 창 모서리를 덮는다)
+            badgeRing = Img(Rect, "BadgeRing", Theme.Brass, HandArt.BadgeRing, new Vector2(11 * Px, 11 * Px));
+            badgeRing.rectTransform.anchoredPosition = Tex(5.5f, HandArt.CardH - 5.5f);
+            badgeFill = Img(badgeRing.rectTransform, "BadgeFill", BadgeNeutral, HandArt.BadgeFill, new Vector2(9 * Px, 9 * Px));
+            badgeFill.transform.SetAsFirstSibling();
+            costText = UIFactory.Text(badgeRing.rectTransform, "Cost", "1", 22, Color.white);
+            costText.rectTransform.sizeDelta = new Vector2(66f, 66f);
+            costText.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            AddShadow(costText);
 
-            dim = Img(Rect, "Dim", Color.clear, ProceduralArt.RoundedRect, new Vector2(Width, Height));
-            flash = Img(Rect, "Flash", Color.clear, ProceduralArt.RoundedRect, new Vector2(Width, Height));
+            // 강화 카드 반짝임: 오른쪽 위 모서리에서 가끔 깜빡이는 픽셀 별
+            sparkle = Img(Rect, "Sparkle", new Color(1f, 0.95f, 0.7f), HandArt.Star, new Vector2(7 * Px, 7 * Px));
+            sparkle.rectTransform.anchoredPosition = Tex(HandArt.CardW - 2.5f, HandArt.CardH - 2.5f);
+
+            dim = Img(Rect, "Dim", Color.clear, HandArt.CardShape, new Vector2(Width, Height));
+            flash = Img(Rect, "Flash", Color.clear, HandArt.CardShape, new Vector2(Width, Height));
         }
 
         /// <summary>그려진 내용을 def로 바꾼다 (생성 시, 잭팟 강화 순간).</summary>
@@ -140,16 +132,15 @@ namespace SlotRogue.View
             var sym = Theme.SymbolColor(def.Symbol);
             bool up = def.Upgraded;
 
+            face.sprite = HandArt.CardFace(sym, up);
+            // 아이콘은 원본 텍셀 × 6 (외부 에셋은 정사각형이 아닐 수 있다). 그림 창(20텍셀)보다 크면 비율 유지로 줄인다.
             icon.sprite = ProceduralArt.SymbolIcon(def.Symbol);
-            frame.color = up ? Theme.Gold : FrameColor;
-            body.color = Color.Lerp(sym, BodyBase, up ? 0.8f : 0.86f);
-            topTint.color = new Color(sym.r, sym.g, sym.b, up ? 0.34f : 0.22f);
-            artGlow.color = new Color(sym.r, sym.g, sym.b, up ? 0.8f : 0.55f);
-            innerLine.color = up ? new Color(1f, 0.85f, 0.45f, 0.9f) : new Color(0.75f, 0.58f, 0.3f, 0.4f);
-            divider.color = new Color(sym.r, sym.g, sym.b, 0.75f);
-            badgeRing.color = up ? Theme.Gold : new Color(0.72f, 0.55f, 0.28f);
-            shine.gameObject.SetActive(up);
-            shineClock = Random.Range(0f, 1.5f);
+            var native = icon.sprite.rect.size;
+            float fit = Mathf.Min(1f, (HandArt.ArtWindow.width - 2) / Mathf.Max(native.x, native.y));
+            icon.rectTransform.sizeDelta = native * (Px * fit);
+            badgeRing.color = up ? Theme.Gold : Theme.Brass;
+            sparkle.gameObject.SetActive(up);
+            sparkleClock = Random.Range(0f, 1.5f);
 
             nameText.text = def.Name;
             nameText.color = up ? Theme.Gold : Theme.Text;
@@ -236,13 +227,13 @@ namespace SlotRogue.View
             badgeFill.color = fill;
             costText.color = Badge == HandBadge.Neutral ? Theme.TextDim : Badge == HandBadge.Blocked ? new Color(1f, 0.72f, 0.7f) : Color.white;
 
-            if (shine.gameObject.activeSelf)
+            if (sparkle.gameObject.activeSelf)
             {
-                shineClock += dt;
-                const float period = 2.8f, sweep = 0.75f;
-                float t = Mathf.Repeat(shineClock, period) / sweep;
-                shine.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-150f, 150f, t), 0f);
-                shine.enabled = t <= 1f;
+                // 1.6초마다 0.3초 동안 2단계로 깜빡 (부드러운 광택 대신 픽셀 반짝임)
+                sparkleClock += dt;
+                float t = Mathf.Repeat(sparkleClock, 1.6f);
+                sparkle.enabled = t < 0.3f;
+                sparkle.rectTransform.localScale = Vector3.one * (t < 0.1f || t > 0.2f ? 0.5f : 1f);
             }
         }
 
@@ -265,30 +256,29 @@ namespace SlotRogue.View
 
         // ───────────── 생성 헬퍼 ─────────────
 
-        static Image Img(Transform parent, string name, Color color, Sprite sprite, Vector2 size, bool sliced = true)
+        static Image Img(Transform parent, string name, Color color, Sprite sprite, Vector2 size)
         {
-            var img = UIFactory.Image(parent, name, color, sprite, sliced);
+            var img = UIFactory.Image(parent, name, color, sprite, false);
             img.raycastTarget = false;
             img.rectTransform.sizeDelta = size;
-            if (sprite == HandArt.OutlineRect) img.type = Image.Type.Sliced;
             return img;
         }
 
-        Text Txt(string name, int size, Color color, Vector2 pos, Vector2 box, FontStyle style)
+        Text Txt(string name, int size, Color color, Vector2 pos, Vector2 box)
         {
             var t = UIFactory.Text(Rect, name, "", size, color);
-            t.fontStyle = style;
             t.rectTransform.anchoredPosition = pos;
             t.rectTransform.sizeDelta = box;
-            AddShadow(t.gameObject);
+            AddShadow(t);
             return t;
         }
 
-        static void AddShadow(GameObject go)
+        /// <summary>픽셀 폰트 1픽셀(2단위) 그림자.</summary>
+        static void AddShadow(Text t)
         {
-            var s = go.AddComponent<Shadow>();
-            s.effectColor = new Color(0f, 0f, 0f, 0.85f);
-            s.effectDistance = new Vector2(1.5f, -1.5f);
+            var s = t.gameObject.AddComponent<Shadow>();
+            s.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            s.effectDistance = new Vector2(2f, -2f);
         }
     }
 }
