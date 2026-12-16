@@ -1,12 +1,13 @@
 # 크레딧
 
 ## 저장소에 포함된 에셋
-- **Galmuri11** 픽셀 폰트 — Lee Minseo (quiple), [SIL Open Font License 1.1](SlotRoguePrototype/Assets/Resources/Fonts/Galmuri-OFL.txt)
+- **Galmuri11** 픽셀 폰트 — Lee Minseo (quiple), [SIL Open Font License 1.1](SlotRogue/Assets/_Project/Fonts/Galmuri-OFL.txt)
   https://github.com/quiple/galmuri
 
 ## 로컬에서만 쓰는 에셋 (재배포 금지라 저장소에 없음)
-`SlotRoguePrototype/Assets/Art/`에 직접 받아 넣으면 쓰이고, 없으면 코드로 그린 대체 그래픽이 나온다.
-넣은 뒤 Unity 메뉴 **SlotRogue → Build Art Library** (배치 빌드는 자동 실행).
+- 본 프로젝트: `SlotRogue/Assets/_Project/ThirdParty/`에 받은 폴더째 넣고 Unity 메뉴 **SlotRogue → Setup → All**
+  (스프라이트 분할·VisualCatalog 연결, 배치 빌드는 자동 실행). 없으면 직접 만든 대체 아이콘이 쓰인다.
+- 프로토타입: `Prototype/SlotRoguePrototype/Assets/Art/`에 넣고 메뉴 **SlotRogue → Build Art Library**.
 
 | 에셋 | 제작 | 받는 곳 | 쓰는 곳 |
 |---|---|---|---|
