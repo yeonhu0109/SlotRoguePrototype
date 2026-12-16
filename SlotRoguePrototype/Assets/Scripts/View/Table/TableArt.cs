@@ -1,244 +1,319 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace SlotRogue.View
 {
-    /// <summary>테이블/딜러용 코드 생성 리소스: 캐시된 머티리얼·텍스처·메쉬 + 프리미티브 헬퍼.</summary>
+    /// <summary>
+    /// 테이블 모듈 전용 픽셀 그림 (PixelCanvas로 한 번 그려서 캐시).
+    /// 좌표는 아트 픽셀, (0,0) = 왼쪽 아래. 1아트픽셀 = 캔버스 6단위.
+    /// </summary>
     public static class TableArt
     {
-        static readonly Dictionary<(Color, float, float, Texture), Material> litCache = new Dictionary<(Color, float, float, Texture), Material>();
-        static readonly Dictionary<(Color, Texture), Material> unlitCache = new Dictionary<(Color, Texture), Material>();
-        static Texture2D felt, wood, beam, leather;
+        public const int ScreenW = 320, ScreenH = 180;
+        /// <summary>테이블 윗변 (아트 픽셀). 캔버스 y=612.</summary>
+        public const int TableTop = 102;
+        /// <summary>딜러 머리 위 조명 중심 x (아트 픽셀). 캔버스 x=960.</summary>
+        const int LightX = 160;
 
-        public static Material Lit(Color c, float metallic = 0f, float smoothness = 0.3f, Texture tex = null, Vector2? tiling = null)
+        static Sprite background, table, dealerFallback, barrier, burn, eye;
+
+        // ── 팔레트 ──
+        static readonly Color Void = new Color(0.03f, 0.025f, 0.03f);
+        static readonly Color WallDark = new Color(0.07f, 0.035f, 0.04f);
+        static readonly Color WallRed = new Color(0.2f, 0.05f, 0.06f);
+        static readonly Color Panel = new Color(0.11f, 0.045f, 0.05f);
+        static readonly Color PanelEdge = new Color(0.16f, 0.07f, 0.06f);
+        static readonly Color PillarC = new Color(0.045f, 0.04f, 0.045f);
+        static readonly Color PillarHi = new Color(0.09f, 0.08f, 0.085f);
+        static readonly Color Teal = new Color(0.2f, 0.85f, 0.8f);
+        static readonly Color NeonRed = new Color(1f, 0.2f, 0.25f);
+        static readonly Color Warm = new Color(1f, 0.82f, 0.55f);
+        static readonly Color FeltC = new Color(0.05f, 0.24f, 0.17f);
+        static readonly Color FeltDarkC = new Color(0.02f, 0.11f, 0.08f);
+        static readonly Color FeltLight = new Color(0.1f, 0.36f, 0.25f);
+        static readonly Color Wood = new Color(0.3f, 0.13f, 0.07f);
+        static readonly Color WoodDark = new Color(0.16f, 0.06f, 0.035f);
+        static readonly Color WoodHi = new Color(0.45f, 0.22f, 0.11f);
+        static readonly Color BrassC = new Color(0.85f, 0.65f, 0.28f);
+        static readonly Color BrassHi = new Color(1f, 0.88f, 0.55f);
+        static readonly Color BrassDark = new Color(0.45f, 0.3f, 0.12f);
+
+        static Color A(Color c, float a) => new Color(c.r, c.g, c.b, a);
+
+        // ───────────── 배경 (320×180, 화면 전체) ─────────────
+
+        public static Sprite Background
         {
-            var key = (c, metallic, smoothness, tex);
-            if (tiling == null && litCache.TryGetValue(key, out var m) && m != null) return m;
-            m = Materials.Lit(c, metallic, smoothness);
-            if (tex != null) m.mainTexture = tex;
-            if (tiling != null) { m.mainTextureScale = tiling.Value; return m; }
-            litCache[key] = m;
-            return m;
-        }
-
-        /// <summary>Sprites/Default 기반. 발광/반투명용. 메쉬 정점 색과 곱해진다.</summary>
-        public static Material Unlit(Color c, Texture tex = null)
-        {
-            var key = (c, tex);
-            if (unlitCache.TryGetValue(key, out var m) && m != null) return m;
-            m = Materials.Unlit(c, tex);
-            unlitCache[key] = m;
-            return m;
-        }
-
-        /// <summary>공유 캐시를 쓰지 않는 Unlit (색/알파를 개별로 애니메이션할 때).</summary>
-        public static Material UnlitInstance(Color c, Texture tex = null) => Materials.Unlit(c, tex);
-
-        public static Texture GlowTexture => ProceduralArt.SoftGlow.texture;
-
-        // ───────────── 텍스처 ─────────────
-
-        /// <summary>펠트: 미세한 섬유 노이즈 (회색조 — 머티리얼 색과 곱해짐).</summary>
-        public static Texture2D Felt => felt != null ? felt : felt = Raw(256, "Felt", true, (u, v, h) =>
-        {
-            float n = Mathf.PerlinNoise(u * 18f, v * 18f) * 0.5f + Mathf.PerlinNoise(u * 60f + 7f, v * 60f + 3f) * 0.3f + h * 0.2f;
-            float g = 0.86f + n * 0.22f;
-            return new Color(g, g, g, 1f);
-        });
-
-        /// <summary>나무결 (어두운 호두나무).</summary>
-        public static Texture2D Wood => wood != null ? wood : wood = Raw(128, "Wood", true, (u, v, h) =>
-        {
-            float warp = Mathf.PerlinNoise(u * 3f, v * 0.6f) * 4f;
-            float grain = Mathf.Sin((v * 40f + warp) * 1.3f) * 0.5f + 0.5f;
-            float g = 0.7f + grain * 0.25f + h * 0.06f;
-            return new Color(g, g * 0.92f, g * 0.85f, 1f);
-        });
-
-        /// <summary>가죽 레일: 잔주름 노이즈.</summary>
-        public static Texture2D Leather => leather != null ? leather : leather = Raw(128, "Leather", true, (u, v, h) =>
-        {
-            float n = Mathf.PerlinNoise(u * 24f, v * 24f);
-            float g = 0.8f + n * 0.25f + h * 0.05f;
-            return new Color(g, g, g, 1f);
-        });
-
-        /// <summary>빛기둥: 위가 좁고 밝으며 아래로 퍼지고 흐려지는 사다리꼴. 가장자리 부드럽게.</summary>
-        public static Texture2D Beam => beam != null ? beam : beam = RawRect(64, 128, "Beam", (u, v) =>
-        {
-            float half = Mathf.Lerp(0.5f, 0.1f, v);              // v=0 아래(넓음), v=1 위(좁음)
-            float dx = Mathf.Abs(u - 0.5f) / half;
-            float edge = Mathf.Clamp01(1f - dx);
-            edge = edge * edge * (3f - 2f * edge);
-            float vert = Mathf.Lerp(0.25f, 1f, v * v) * Mathf.Clamp01(v / 0.12f);
-            return new Color(1f, 1f, 1f, edge * vert);
-        });
-
-        static Texture2D Raw(int n, string name, bool repeat, System.Func<float, float, float, Color> f)
-        {
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true)
+            get
             {
-                name = name,
-                wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-                anisoLevel = 4,
-            };
-            var px = new Color[n * n];
-            var rng = new System.Random(n * 31 + name.Length);
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-                px[y * n + x] = f((float)x / n, (float)y / n, (float)rng.NextDouble());
-            tex.SetPixels(px);
-            tex.Apply(true);
-            return tex;
-        }
+                if (background != null) return background;
+                var pc = new PixelCanvas(ScreenW, ScreenH);
+                pc.Clear(Void);
 
-        static Texture2D RawRect(int w, int h, string name, System.Func<float, float, Color> f)
-        {
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true)
-            {
-                name = name,
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-            };
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                px[y * w + x] = f((x + 0.5f) / w, (y + 0.5f) / h);
-            tex.SetPixels(px);
-            tex.Apply(true);
-            return tex;
-        }
+                // 벽: 위로 갈수록 어둠, 가운데(조명 쪽)만 붉은 기
+                pc.Rect(0, 40, ScreenW, 140, WallDark);
+                pc.DitherGradientV(0, 40, ScreenW, 140, Void, 0.1f, 0.95f);
+                for (int x = 0; x < ScreenW; x++)
+                {
+                    float d = Mathf.Abs(x - LightX) / 160f;
+                    float glow = Mathf.Clamp01(1f - d * 1.6f);
+                    for (int y = 70; y < 150; y++)
+                        if (glow * (1f - Mathf.Abs(y - 110) / 45f) * 0.9f > PixelCanvas.Bayer(x, y)) pc.Set(x, y, WallRed);
+                }
 
-        // ───────────── 메쉬 ─────────────
+                // 벽 패널 (세로 판자 줄눈) + 허리 몰딩
+                for (int x = 6; x < ScreenW; x += 22)
+                {
+                    pc.VLine(x, 40, 150, A(PanelEdge, 0.5f));
+                    pc.VLine(x + 1, 40, 150, A(Void, 0.5f));
+                }
+                pc.Rect(0, 86, ScreenW, 2, A(PanelEdge, 0.8f));
+                pc.HLine(0, ScreenW - 1, 85, A(Void, 0.8f));
+                pc.Rect(0, 40, ScreenW, 46, A(Panel, 0.35f));
 
-        /// <summary>XZ 평면의 고리/호 (테이블 펠트 장식선, 베팅 원). 각도는 +x 기준 반시계(위에서 볼 때), 도 단위.</summary>
-        public static Mesh FlatArc(float r0, float r1, float a0, float a1, int segments)
-        {
-            var verts = new List<Vector3>();
-            var tris = new List<int>();
-            var uvs = new List<Vector2>();
-            for (int i = 0; i <= segments; i++)
-            {
-                float t = (float)i / segments;
-                float a = Mathf.Deg2Rad * Mathf.Lerp(a0, a1, t);
-                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                verts.Add(dir * r0);
-                verts.Add(dir * r1);
-                uvs.Add(new Vector2(t, 0f));
-                uvs.Add(new Vector2(t, 1f));
-                if (i == segments) continue;
-                int k = i * 2;
-                tris.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
+                // 어둠 속 기둥 두 개 (딜러 양옆 뒤)
+                Pillar(pc, 96, 14);
+                Pillar(pc, 212, 14);
+
+                // 먼 테이블들의 희미한 빛 웅덩이
+                LightPool(pc, 40, 60, 26, Warm, 0.18f);
+                LightPool(pc, 285, 66, 22, Warm, 0.16f);
+                LightPool(pc, 250, 112, 12, Teal, 0.12f);
+                LightPool(pc, 70, 130, 10, NeonRed, 0.12f);
+                HangingLamp(pc, 40, 168, 120);
+                HangingLamp(pc, 285, 166, 122);
+
+                // 네온 사인 (오른쪽 벽): 청록 테두리 + 붉은 하트·다이아
+                NeonSign(pc, 236, 122);
+
+                // 머리 위 전등 + 딜러를 비추는 빛기둥
+                pc.Rect(LightX - 1, 170, 3, 10, new Color(0.08f, 0.07f, 0.06f));
+                pc.Rect(LightX - 9, 164, 19, 6, new Color(0.12f, 0.1f, 0.08f));
+                pc.HLine(LightX - 10, LightX + 10, 163, new Color(0.2f, 0.16f, 0.1f));
+                pc.HLine(LightX - 6, LightX + 6, 162, Warm);
+                for (int y = 60; y < 162; y++)
+                {
+                    float t = (162 - y) / 102f;                 // 0(전등) → 1(테이블)
+                    int half = Mathf.RoundToInt(6 + t * 46);
+                    for (int x = LightX - half; x <= LightX + half; x++)
+                    {
+                        float edge = 1f - Mathf.Abs(x - LightX) / (float)half;
+                        float d = Mathf.Lerp(0.55f, 0.18f, t) * Mathf.Clamp01(edge * 2.2f);
+                        if (d > PixelCanvas.Bayer(x, y)) pc.Set(x, y, A(Warm, 0.22f));
+                    }
+                }
+
+                // 먼지 몇 점
+                var rng = new System.Random(7);
+                for (int i = 0; i < 26; i++)
+                {
+                    int y = rng.Next(105, 160), spread = 6 + (162 - y) * 46 / 102;
+                    pc.Set(LightX + rng.Next(-spread, spread), y, A(Warm, 0.55f));
+                }
+
+                background = pc.ToSprite("TableBackground");
+                return background;
             }
-            var mesh = new Mesh { name = "FlatArc" };
-            mesh.SetVertices(verts);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
         }
 
-        /// <summary>세로 원통 껍질 일부 (방어막). 아래→위로 정점 색이 bottom→top.</summary>
-        public static Mesh ShellArc(float radius, float height, float a0, float a1, int segments, Color bottom, Color top)
+        static void Pillar(PixelCanvas pc, int x, int w)
         {
-            var verts = new List<Vector3>();
-            var colors = new List<Color>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>();
-            for (int i = 0; i <= segments; i++)
+            pc.Rect(x, 40, w, 140, PillarC);
+            pc.VLine(x + 1, 40, 179, PillarHi);
+            pc.VLine(x + w - 1, 40, 179, Void);
+            pc.Rect(x - 2, 150, w + 4, 4, PillarHi);
+            pc.Rect(x - 2, 40, w + 4, 6, PillarHi);
+            pc.DitherGradientV(x, 40, w, 140, Void, 0f, 0.8f);
+        }
+
+        static void LightPool(PixelCanvas pc, int cx, int cy, int r, Color c, float strength)
+        {
+            for (int y = cy - r; y <= cy + r; y++)
+            for (int x = cx - r * 2; x <= cx + r * 2; x++)
             {
-                float t = (float)i / segments;
-                float a = Mathf.Deg2Rad * Mathf.Lerp(a0, a1, t);
-                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
-                float edge = Mathf.Sin(t * Mathf.PI); // 양 끝은 흐리게
-                verts.Add(dir);
-                verts.Add(dir + Vector3.up * height);
-                colors.Add(new Color(bottom.r, bottom.g, bottom.b, bottom.a * edge));
-                colors.Add(new Color(top.r, top.g, top.b, top.a * edge));
-                uvs.Add(new Vector2(t, 0f));
-                uvs.Add(new Vector2(t, 1f));
-                if (i == segments) continue;
-                int k = i * 2;
-                tris.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 });
+                float dx = (x - cx) / (r * 2f), dy = (y - cy) / (float)r;
+                float d = 1f - Mathf.Sqrt(dx * dx + dy * dy);
+                if (d > 0f && d * strength * 2f > PixelCanvas.Bayer(x, y)) pc.Set(x, y, A(c, 0.5f));
             }
-            var mesh = new Mesh { name = "ShellArc" };
-            mesh.SetVertices(verts);
-            mesh.SetColors(colors);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
         }
 
-        // ───────────── 오브젝트 헬퍼 ─────────────
-
-        public static GameObject Prim(PrimitiveType type, Transform parent, string name, Vector3 localPos, Vector3 scale,
-            Material mat, Vector3 euler = default, bool shadows = true)
+        static void HangingLamp(PixelCanvas pc, int x, int top, int bulbY)
         {
-            var go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            var col = go.GetComponent<Collider>();
-            if (col != null) Object.Destroy(col);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localEulerAngles = euler;
-            go.transform.localScale = scale;
-            var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
-            return go;
+            pc.VLine(x, bulbY + 3, top, new Color(0.08f, 0.07f, 0.07f));
+            pc.Rect(x - 4, bulbY + 1, 9, 2, new Color(0.1f, 0.08f, 0.07f));
+            pc.HLine(x - 2, x + 2, bulbY, Warm);
         }
 
-        /// <summary>그림자를 드리우지도 받지도 않는 Unlit 쿼드/메쉬.</summary>
-        public static GameObject Glow(Transform parent, string name, Vector3 localPos, Vector2 size, Material mat, Mesh mesh = null)
+        static void NeonSign(PixelCanvas pc, int x, int y)
         {
-            var go = mesh == null ? Prim(PrimitiveType.Quad, parent, name, localPos, new Vector3(size.x, size.y, 1f), mat, default, false)
-                : MeshObject(parent, name, mesh, mat, localPos);
-            var r = go.GetComponent<Renderer>();
-            r.receiveShadows = false;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return go;
+            const int w = 52, h = 20;
+            pc.Rect(x - 1, y - 1, w + 2, h + 2, A(Teal, 0.12f));
+            pc.Frame(x, y, w, h, Teal);
+            pc.Frame(x + 2, y + 2, w - 4, h - 4, A(Teal, 0.35f));
+            Heart(pc, x + 9, y + 6, NeonRed);
+            Diamond(pc, x + 26, y + 10, NeonRed);
+            Heart(pc, x + 37, y + 6, NeonRed);
+            pc.Dither(x - 3, y - 8, w + 6, 6, A(Teal, 0.3f), 0.25f);   // 아래 벽에 번진 빛
         }
 
-        public static GameObject MeshObject(Transform parent, string name, Mesh mesh, Material mat, Vector3 localPos)
+        static void Heart(PixelCanvas pc, int x, int y, Color c)
         {
-            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return go;
+            string[] rows = { ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.." };
+            for (int j = 0; j < rows.Length; j++)
+            for (int i = 0; i < 5; i++)
+                if (rows[j][i] == 'X') pc.Set(x + i, y + rows.Length - 1 - j, c);
         }
 
-        /// <summary>a→b를 잇는 원기둥(팔 등). 원기둥 프리미티브는 높이 2, 지름 1.</summary>
-        public static void Stretch(Transform cylinder, Vector3 a, Vector3 b, float thickness)
+        static void Diamond(PixelCanvas pc, int cx, int cy, Color c)
         {
-            var d = b - a;
-            cylinder.position = (a + b) * 0.5f;
-            cylinder.rotation = d.sqrMagnitude > 1e-6f ? Quaternion.FromToRotation(Vector3.up, d) : Quaternion.identity;
-            var parentScale = cylinder.parent != null ? cylinder.parent.lossyScale : Vector3.one;
-            cylinder.localScale = new Vector3(thickness / parentScale.x, d.magnitude * 0.5f / parentScale.y, thickness / parentScale.z);
+            for (int j = -4; j <= 4; j++)
+            {
+                int half = 3 - Mathf.Abs(j) * 3 / 4;
+                pc.HLine(cx - half, cx + half, cy + j, c);
+            }
         }
-    }
 
-    /// <summary>카메라를 바라보는 쿼드 (yawOnly면 세로축만 회전 — 빛기둥용).</summary>
-    public sealed class TableBillboard : MonoBehaviour
-    {
-        public bool YawOnly;
+        // ───────────── 테이블 (320×102, TableArea 전체) ─────────────
 
-        void LateUpdate()
+        public static Sprite Table
         {
-            var cam = GameController.Instance != null ? GameController.Instance.Rig.Camera : Camera.main;
-            if (cam == null) return;
-            var d = transform.position - cam.transform.position;
-            if (YawOnly) d.y = 0f;
-            if (d.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(d, Vector3.up);
+            get
+            {
+                if (table != null) return table;
+                var pc = new PixelCanvas(ScreenW, TableTop);
+
+                // 펠트: 앞(아래)으로 갈수록 어두운 그라데이션
+                pc.Rect(0, 0, ScreenW, 96, FeltC);
+                pc.DitherGradientV(0, 0, ScreenW, 96, FeltDarkC, 0.9f, 0.05f);
+                // 조명이 닿는 가운데 밝은 타원
+                for (int y = 20; y < 96; y++)
+                for (int x = 80; x < 240; x++)
+                {
+                    float dx = (x - LightX) / 80f, dy = (y - 70) / 34f;
+                    float d = 1f - (dx * dx + dy * dy);
+                    if (d > 0f && d * 0.6f > PixelCanvas.Bayer(x, y)) pc.Set(x, y, FeltLight);
+                }
+                // 펠트 질감 점
+                var rng = new System.Random(3);
+                for (int i = 0; i < 260; i++) pc.Set(rng.Next(ScreenW), rng.Next(96), A(FeltDarkC, 0.6f));
+
+                // 놋쇠빛 장식선: 판돈 원과 플레이어 베팅 원
+                Ring(pc, 210, 56, 17, 7, A(BrassC, 0.45f));
+                Ring(pc, 160, 26, 19, 8, A(BrassC, 0.45f));
+                pc.HLine(118, 202, 88, A(BrassC, 0.3f));                   // 딜러 앞 트레이 선
+                Diamond(pc, 110, 88, A(BrassC, 0.4f));
+                Diamond(pc, 210, 88, A(BrassC, 0.4f));
+
+                // 레일: 펠트 쪽 놋쇠 띠 + 나무/가죽 쿠션
+                pc.HLine(0, ScreenW - 1, 96, BrassDark);
+                pc.HLine(0, ScreenW - 1, 97, BrassC);
+                pc.Rect(0, 98, ScreenW, 3, Wood);
+                pc.HLine(0, ScreenW - 1, 100, WoodHi);
+                pc.HLine(0, ScreenW - 1, 101, WoodDark);
+                for (int x = 0; x < ScreenW; x += 9) pc.Set(x, 99, WoodDark);   // 나뭇결
+                for (int x = 120; x < 200; x++)                                // 조명 받은 하이라이트
+                    if (1f - Mathf.Abs(x - LightX) / 40f > PixelCanvas.Bayer(x, 97)) pc.Set(x, 97, BrassHi);
+
+                table = pc.ToSprite("TableFelt");
+                return table;
+            }
+        }
+
+        static void Ring(PixelCanvas pc, int cx, int cy, int rx, int ry, Color c)
+        {
+            int steps = (rx + ry) * 6;
+            Vector2Int last = new Vector2Int(int.MinValue, 0);
+            for (int i = 0; i < steps; i++)
+            {
+                float a = i * Mathf.PI * 2f / steps;
+                var p = new Vector2Int(cx + Mathf.RoundToInt(Mathf.Cos(a) * rx), cy + Mathf.RoundToInt(Mathf.Sin(a) * ry));
+                if (p == last) continue;
+                pc.Set(p.x, p.y, c);
+                last = p;
+            }
+        }
+
+        // ───────────── 딜러 보조 그림 ─────────────
+
+        /// <summary>외부 아트가 없을 때의 딜러 실루엣 (30×39, 기본 프레임과 같은 비율·눈 위치).</summary>
+        public static Sprite DealerFallback
+        {
+            get
+            {
+                if (dealerFallback != null) return dealerFallback;
+                var pc = new PixelCanvas(PixelArt.DealerWidth, PixelArt.DealerHeight);
+                var suit = new Color(0.05f, 0.05f, 0.06f);
+                var skin = new Color(0.9f, 0.68f, 0.45f);
+                var shirt = new Color(0.92f, 0.9f, 0.86f);
+                // 몸통 (어깨 → 아래로)
+                pc.Rect(0, 0, 29, 15, suit);
+                pc.Rect(1, 15, 26, 4, suit);
+                pc.Rect(4, 19, 21, 3, suit);
+                pc.Rect(11, 13, 5, 10, shirt);
+                pc.Rect(12, 24, 3, 2, new Color(0.7f, 0.1f, 0.1f));   // 나비넥타이
+                // 머리
+                pc.Rect(10, 26, 7, 8, skin);
+                pc.Rect(9, 30, 9, 4, skin);
+                pc.Rect(10, 34, 7, 5, suit);                          // 머리카락
+                pc.Set(12, 33, new Color(0f, 0.75f, 1f));
+                pc.Set(16, 33, new Color(0f, 0.75f, 1f));
+                pc.HLine(12, 14, 28, new Color(1f, 0.33f, 0.33f));    // 입
+                dealerFallback = pc.ToSprite("DealerFallback");
+                return dealerFallback;
+            }
+        }
+
+        /// <summary>방어 시 딜러 뒤에 뜨는 청록 디더 후광 (40×44).</summary>
+        public static Sprite Barrier
+        {
+            get
+            {
+                if (barrier != null) return barrier;
+                var pc = new PixelCanvas(40, 44);
+                for (int y = 0; y < 44; y++)
+                for (int x = 0; x < 40; x++)
+                {
+                    float dx = (x + 0.5f - 20f) / 20f, dy = (y + 0.5f - 22f) / 22f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r > 1f) continue;
+                    if (r > 0.9f) pc.Set(x, y, A(Teal, 0.9f));
+                    else if (r * r * 0.7f > PixelCanvas.Bayer(x, y)) pc.Set(x, y, A(Teal, 0.45f));
+                }
+                barrier = pc.ToSprite("DealerBarrier");
+                return barrier;
+            }
+        }
+
+        /// <summary>카드 태울 때 손 위 불꽃 (7×10).</summary>
+        public static Sprite Burn
+        {
+            get
+            {
+                if (burn != null) return burn;
+                var pc = new PixelCanvas(7, 10);
+                string[] rows = { "...Y...", "..YY...", "..YOY..", ".YOOY..", ".YORYY.", "YORROY.", "YORROOY", "YORRROY", ".YORRY.", "..YYY.." };
+                var map = new System.Collections.Generic.Dictionary<char, Color>
+                {
+                    { 'Y', new Color(1f, 0.85f, 0.3f) }, { 'O', new Color(1f, 0.5f, 0.1f) }, { 'R', new Color(0.9f, 0.15f, 0.05f) },
+                };
+                for (int j = 0; j < rows.Length; j++)
+                for (int i = 0; i < 7; i++)
+                    if (map.TryGetValue(rows[j][i], out var c)) pc.Set(i, rows.Length - 1 - j, c);
+                burn = pc.ToSprite("DealerBurn");
+                return burn;
+            }
+        }
+
+        /// <summary>1×1 흰 픽셀 (눈 등 단색 점, Image.color로 물들인다).</summary>
+        public static Sprite Pixel
+        {
+            get
+            {
+                if (eye != null) return eye;
+                var pc = new PixelCanvas(1, 1);
+                pc.Set(0, 0, Color.white);
+                eye = pc.ToSprite("TablePixel");
+                return eye;
+            }
         }
     }
 }
