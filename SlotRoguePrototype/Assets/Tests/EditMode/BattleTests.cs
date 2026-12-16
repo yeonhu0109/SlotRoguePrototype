@@ -147,6 +147,51 @@ namespace SlotRogue.Tests
         }
 
         [Test]
+        public void PreviewCollect_MatchesActualCollect_IncludingOverflowAndJackpot()
+        {
+            var b = NewBattle();
+            // 매 턴 3라인 2매치(게이지 +2, 칩 +3, 3장): 2턴째 잭팟, 3턴째 손패 8장 초과 1장
+            for (int turn = 0; turn < 3; turn++)
+            {
+                Assert.IsTrue(b.Spin());
+                b.Slot.SetRow(0, R, R, G);
+                b.Slot.SetRow(1, S, S, K);
+                b.Slot.SetRow(2, G, G, J);
+
+                int handBefore = b.Hand.Count, chipsBefore = b.Player.Chips, gaugeBefore = b.JackpotGauge;
+                var p = b.PreviewCollect();
+                Assert.AreEqual(handBefore, b.Hand.Count, "미리보기는 상태를 바꾸지 않음");
+                Assert.AreEqual(BattlePhase.Spin, b.Phase);
+
+                Assert.IsTrue(b.Collect());
+                Assert.AreEqual(3, p.Lines.Count);
+                for (int i = 0; i < p.CardsThatFit; i++)
+                    Assert.AreEqual(p.Cards[i].Symbol, b.Hand[handBefore + i].Symbol); // 잭팟이면 강화되므로 이름 대신 심볼 비교
+                Assert.AreEqual(handBefore + p.CardsThatFit, b.Hand.Count);
+                Assert.AreEqual(chipsBefore + p.BonusChips + p.OverflowCount, b.Player.Chips);
+                Assert.AreEqual(turn == 1, p.Jackpot);
+                Assert.AreEqual((gaugeBefore + p.GaugeGain) % Battle.JackpotMax, b.JackpotGauge);
+                Assert.AreEqual(turn == 2 ? 1 : 0, p.OverflowCount);
+                b.EndTurn();
+            }
+        }
+
+        [Test]
+        public void PreviewCollect_Miss()
+        {
+            var b = NewBattle();
+            b.Spin();
+            b.Slot.SetRow(0, J, K, G);
+            b.Slot.SetRow(1, K, J, G);
+            b.Slot.SetRow(2, G, K, J);
+            var p = b.PreviewCollect();
+            Assert.IsTrue(p.IsMiss);
+            Assert.AreEqual(0, p.Cards.Count);
+            Assert.AreEqual(0, p.BonusChips);
+            Assert.IsFalse(p.Jackpot);
+        }
+
+        [Test]
         public void Jackpot_UpgradesAllBaseCardsInHand()
         {
             var b = NewBattle();

@@ -24,6 +24,7 @@ namespace SlotRogue.View
         public static void InstallIfRequested(GameController game)
         {
             if (!HasArg("-autopilot") && GetArg("-shotDir") == null) return;
+            Application.runInBackground = true; // 검증 중 창 포커스를 잃어도 멈추지 않게
             var pilot = game.gameObject.AddComponent<AutoPilot>();
             pilot.game = game;
             if (float.TryParse(GetArg("-autopilotDelay"), System.Globalization.NumberStyles.Float,

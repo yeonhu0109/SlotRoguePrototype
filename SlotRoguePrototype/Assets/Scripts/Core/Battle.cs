@@ -79,41 +79,55 @@ namespace SlotRogue.Core
             return true;
         }
 
+        /// <summary>
+        /// 지금 정산하면 일어날 일(받을 카드·칩·게이지). 상태는 바꾸지 않는다.
+        /// <see cref="Collect"/>도 이 계산을 그대로 따르므로 미리보기와 실제 결과는 항상 같다.
+        /// </summary>
+        public CollectPreview PreviewCollect()
+        {
+            var lines = PaylineEvaluator.Evaluate(Slot);
+            var cards = new List<CardDef>(lines.Count);
+            int threeMatches = 0;
+            foreach (var r in lines)
+            {
+                bool upgraded = r.Count >= 3;
+                if (upgraded) threeMatches++;
+                cards.Add(CardDatabase.Get(r.Symbol, upgraded));
+            }
+            int fits = Math.Max(0, Math.Min(cards.Count, HandLimit - hand.Count));
+            int bonusChips = lines.Count >= 2 ? lines.Count : 0;
+            int gaugeGain = threeMatches + (lines.Count >= 2 ? lines.Count - 1 : 0);
+            bool jackpot = gaugeGain > 0 && JackpotGauge + gaugeGain >= JackpotMax;
+            return new CollectPreview(lines, cards, fits, bonusChips, gaugeGain, jackpot);
+        }
+
         /// <summary>현재 그리드를 정산해 카드를 지급하고 액션 페이즈로 넘어간다. 턴당 1회.</summary>
         public bool Collect()
         {
             if (Phase != BattlePhase.Spin || !HasSpun) return false;
 
+            var preview = PreviewCollect();
             lastResults.Clear();
-            lastResults.AddRange(PaylineEvaluator.Evaluate(Slot));
+            lastResults.AddRange(preview.Lines);
             int lines = lastResults.Count;
             Phase = BattlePhase.Action;
             Raise(new BattleEvent(BattleEventType.Collected, amount: lines));
 
-            int threeMatches = 0;
-            foreach (var r in lastResults)
-            {
-                bool upgraded = r.Count >= 3;
-                if (upgraded) threeMatches++;
-                AddCardToHand(CardDatabase.Get(r.Symbol, upgraded));
-            }
+            foreach (var card in preview.Cards) AddCardToHand(card);
 
             if (lines == 0) AddLog("꽝 — 당첨 라인 없음");
-            int gaugeGain = threeMatches;
-            if (lines >= 2)
+            if (preview.BonusChips > 0)
             {
-                AddChips(lines);
-                gaugeGain += lines - 1;
-                AddLog($"{lines}라인 동시 적중! 칩 +{lines}");
+                AddChips(preview.BonusChips);
+                AddLog($"{lines}라인 동시 적중! 칩 +{preview.BonusChips}");
             }
 
-            if (gaugeGain > 0)
+            if (preview.GaugeGain > 0)
             {
-                JackpotGauge += gaugeGain;
-                bool jackpot = JackpotGauge >= JackpotMax;
-                if (jackpot) JackpotGauge -= JackpotMax;
+                JackpotGauge += preview.GaugeGain;
+                if (preview.Jackpot) JackpotGauge -= JackpotMax;
                 Raise(new BattleEvent(BattleEventType.JackpotGaugeChanged, value: JackpotGauge));
-                if (jackpot) TriggerJackpot();
+                if (preview.Jackpot) TriggerJackpot();
             }
             return true;
         }

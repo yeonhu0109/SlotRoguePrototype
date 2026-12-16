@@ -10,7 +10,8 @@ namespace SlotRogue.View
     /// <summary>
     /// 3D 슬롯 머신 + 스핀/리롤/정산 컨트롤.
     /// - Spun/Rerolled: 3릴 동시 가속 → 왼쪽부터 정지(OutBack 바운스). 결과는 이벤트 시점 그리드 스냅샷.
-    /// - Collected: 당첨 행 램프 + 라인 + 셀 테두리(3매치 금색), 꽝이면 "꽝". 하이라이트는 다음 턴까지 유지.
+    ///   릴이 멈추면 바로 당첨 칸 테두리 + 라인 + 행 램프로 표시하고, 받을 카드를 <see cref="SlotRewardPreview"/>에 띄운다.
+    /// - Collected: 같은 하이라이트를 팝 연출로 확정, 꽝이면 "꽝". 하이라이트는 다음 턴까지 유지.
     /// - JackpotGaugeChanged / Jackpot: 표지판 게이지 램프, 체이스 전구 + 금색 번쩍임.
     /// - 단축키: Space(스핀 전 = 스핀, 후 = 정산), R(리롤). 레버 클릭 = 스핀.
     /// 카드 배출구 위치는 <see cref="CardExitLocal"/> (SlotAnchor 로컬).
@@ -28,6 +29,7 @@ namespace SlotRogue.View
 
         SlotCabinet cabinet;
         SlotControlPanel controls;
+        SlotRewardPreview rewardPreview;
         readonly List<GameObject> fxObjects = new List<GameObject>();
 
         // 지속 상태 (연출이 끝난 뒤 유지되는 모습)
@@ -55,6 +57,7 @@ namespace SlotRogue.View
                 () => Game.RequestSpin(),
                 () => Game.RequestReroll(),
                 () => Game.RequestCollect());
+            rewardPreview = new SlotRewardPreview(Rig.SlotUiLayer);
         }
 
         // ───────────── 이벤트 ─────────────
@@ -64,6 +67,7 @@ namespace SlotRogue.View
             StopAllCoroutines();
             ClearFx();
             ClearHighlights();
+            rewardPreview.Hide();
             overrideLamps = false;
             fxBusy = false;
             reelsBusy = false;
@@ -85,7 +89,7 @@ namespace SlotRogue.View
             {
                 case BattleEventType.Spun:
                 case BattleEventType.Rerolled:
-                    Sequencer.Enqueue(SpinRoutine(Snapshot(), e.Type == BattleEventType.Rerolled));
+                    Sequencer.Enqueue(SpinRoutine(Snapshot(), e.Type == BattleEventType.Rerolled, Battle.PreviewCollect()));
                     break;
                 case BattleEventType.Collected:
                 {
@@ -97,6 +101,7 @@ namespace SlotRogue.View
                 case BattleEventType.TurnStarted:
                     Sequencer.Enqueue(() =>
                     {
+                        rewardPreview.Hide();
                         ClearHighlights();
                         foreach (var reel in cabinet.Reels) reel.Dim = PreSpinDim;
                     });
@@ -124,9 +129,10 @@ namespace SlotRogue.View
 
         // ───────────── 연출 ─────────────
 
-        IEnumerator SpinRoutine(SymbolType[,] grid, bool reroll)
+        IEnumerator SpinRoutine(SymbolType[,] grid, bool reroll, CollectPreview preview)
         {
             ClearHighlights();
+            rewardPreview.Hide();
             if (!reroll) PullLever();
             var pool = Battle != null ? (IReadOnlyList<SymbolType>)Battle.Player.Pool : null;
             var stops = reroll ? RerollStops : SpinStops;
@@ -144,7 +150,76 @@ namespace SlotRogue.View
                 yield return null;
             }
             reelsBusy = false;
-            yield return new WaitForSeconds(0.08f);
+
+            // 멈추자마자 당첨 칸을 표시하고 받을 카드를 미리 보여준다 (확정 팝 연출은 정산 때)
+            var results = new LineResult[preview.Lines.Count];
+            for (int i = 0; i < results.Length; i++) results[i] = preview.Lines[i];
+            var matched = MarkResults(grid, results, out _);
+            var colors = new Color[results.Length];
+            for (int i = 0; i < results.Length; i++) colors[i] = LineColor(results[i]);
+            rewardPreview.Show(preview, colors);
+            if (results.Length == 0) yield break;
+
+            fxBusy = true;
+            yield return Tween.Run(0.3f, t =>
+            {
+                float pop = Mathf.Sin(t * Mathf.PI);
+                for (int reel = 0; reel < SlotMachine.Reels; reel++)
+                for (int row = 0; row < SlotMachine.Rows; row++)
+                {
+                    var r = cabinet.Reels[reel];
+                    r.RowDim[row] = matched[row, reel] ? 1f : Mathf.Lerp(1f, 0.55f, t);
+                    if (!matched[row, reel]) continue;
+                    r.RowPop[row] = 0.08f * pop;
+                    r.SetHighlight(row, cellColor[row, reel], Mathf.Clamp01(t / 0.3f), 1.2f - 0.2f * Ease.OutBack(t));
+                }
+                ApplyLines(Ease.OutCubic(Mathf.Clamp01(t / 0.6f)), 1f);
+            }, Ease.Linear);
+            foreach (var r in cabinet.Reels)
+                for (int row = 0; row < SlotMachine.Rows; row++) r.RowPop[row] = 0f;
+            fxBusy = false;
+        }
+
+        static Color LineColor(LineResult r) =>
+            r.Count >= 3 ? Theme.Gold : Color.Lerp(Theme.SymbolColor(r.Symbol), Color.white, 0.3f);
+
+        /// <summary>당첨 결과를 지속 하이라이트 상태(칸·라인·행 램프)에 기록하고 칸별 당첨 여부를 돌려준다.</summary>
+        bool[,] MarkResults(SymbolType[,] grid, LineResult[] results, out bool anyThree)
+        {
+            anyThree = false;
+            var matched = new bool[SlotMachine.Rows, SlotMachine.Reels];
+            foreach (var r in results)
+            {
+                bool three = r.Count >= 3;
+                anyThree |= three;
+                Color c = LineColor(r);
+                for (int reel = 0; reel < SlotMachine.Reels; reel++)
+                {
+                    if (grid[r.LineIndex, reel] != r.Symbol) continue;
+                    matched[r.LineIndex, reel] = true;
+                    cellLit[r.LineIndex, reel] = true;
+                    cellColor[r.LineIndex, reel] = c;
+                }
+                rowLampLevel[r.LineIndex] = 1f;
+                rowLampColor[r.LineIndex] = c;
+                lineLevel[r.LineIndex] = three ? 1f : 0.75f;
+                lineColor[r.LineIndex] = c;
+            }
+            ApplyRowLamps(1f);
+            return matched;
+        }
+
+        /// <summary>당첨 라인 막대를 grow(0~1) 길이, boost 배 밝기로 그린다.</summary>
+        void ApplyLines(float grow, float boost)
+        {
+            for (int row = 0; row < SlotMachine.Rows; row++)
+            {
+                if (lineLevel[row] <= 0f) continue;
+                var line = cabinet.WinLines[row];
+                line.enabled = true;
+                line.transform.localScale = new Vector3(grow * 1.26f, 0.05f, 1f);
+                SlotArt.Tint(line, WithAlpha(lineColor[row], lineLevel[row] * boost));
+            }
         }
 
         bool AnyReelSpinning()
@@ -155,37 +230,19 @@ namespace SlotRogue.View
 
         IEnumerator CollectRoutine(SymbolType[,] grid, LineResult[] results)
         {
+            rewardPreview.Hide(); // 카드는 이제 배출구에서 손패로 날아간다
             if (results.Length == 0)
             {
                 yield return MissRoutine();
                 yield break;
             }
 
-            bool anyThree = false;
-            var matched = new bool[SlotMachine.Rows, SlotMachine.Reels];
-            foreach (var r in results)
-            {
-                bool three = r.Count >= 3;
-                anyThree |= three;
-                Color c = three ? Theme.Gold : Color.Lerp(Theme.SymbolColor(r.Symbol), Color.white, 0.3f);
-                for (int reel = 0; reel < SlotMachine.Reels; reel++)
-                {
-                    if (grid[r.LineIndex, reel] != r.Symbol) continue;
-                    matched[r.LineIndex, reel] = true;
-                    cellLit[r.LineIndex, reel] = true;
-                    cellColor[r.LineIndex, reel] = c;
-                }
-                rowLampLevel[r.LineIndex] = 1f;
-                rowLampColor[r.LineIndex] = three ? Theme.Gold : c;
-                lineLevel[r.LineIndex] = three ? 1f : 0.75f;
-                lineColor[r.LineIndex] = c;
-            }
+            var matched = MarkResults(grid, results, out bool anyThree);
 
             // 비당첨 칸은 어둡게
             for (int reel = 0; reel < SlotMachine.Reels; reel++)
             for (int row = 0; row < SlotMachine.Rows; row++)
                 cabinet.Reels[reel].RowDim[row] = matched[row, reel] ? 1f : 0.45f;
-            ApplyRowLamps(1f);
             fxBusy = true;
 
             const float duration = 0.5f;
@@ -202,15 +259,7 @@ namespace SlotRogue.View
                     r.RowPop[row] = 0.16f * pop;
                     r.SetHighlight(row, cellColor[row, reel], Mathf.Clamp01(t / 0.15f), frameScale);
                 }
-                float lineT = Mathf.Clamp01(t / 0.25f);
-                for (int row = 0; row < SlotMachine.Rows; row++)
-                {
-                    if (lineLevel[row] <= 0f) continue;
-                    var line = cabinet.WinLines[row];
-                    line.enabled = true;
-                    line.transform.localScale = new Vector3(Ease.OutCubic(lineT) * 1.26f, 0.05f, 1f);
-                    SlotArt.Tint(line, WithAlpha(lineColor[row], lineLevel[row] * (1f + 0.6f * pop)));
-                }
+                ApplyLines(Ease.OutCubic(Mathf.Clamp01(t / 0.25f)), 1f + 0.6f * pop);
                 if (anyThree)
                     SlotArt.Tint(cabinet.WindowFlash, WithAlpha(Theme.Gold, 0.45f * (1f - t)));
                 cabinet.WindowLight.intensity = 0.5f + 1.6f * pop;
@@ -439,6 +488,7 @@ namespace SlotRogue.View
             }
             int primary = canSpin ? SlotControlPanel.SpinIndex : canCollect ? SlotControlPanel.CollectIndex : -1;
             controls.Refresh(inBattle, canSpin, canReroll, canCollect, primary, rerollSub, StatusText(b, inBattle), Time.time);
+            rewardPreview.Tick(inBattle, Time.time);
         }
 
         void UpdateChase(bool attract)
