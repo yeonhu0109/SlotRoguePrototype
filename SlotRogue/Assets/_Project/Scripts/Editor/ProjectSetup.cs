@@ -86,6 +86,9 @@ namespace SlotRogue.EditorTools
             urp.renderScale = 1f;
             urp.supportsHDR = false;
             urp.shadowDistance = 25f;
+            var so = new SerializedObject(urp);
+            so.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true; // 테이블 스포트라이트 그림자
+            so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
 
             GraphicsSettings.defaultRenderPipeline = urp;

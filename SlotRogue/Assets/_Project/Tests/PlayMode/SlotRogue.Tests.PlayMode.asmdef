@@ -1,0 +1,22 @@
+{
+    "name": "SlotRogue.Tests.PlayMode",
+    "rootNamespace": "SlotRogue.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "SlotRogue.Core",
+        "SlotRogue.Game"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

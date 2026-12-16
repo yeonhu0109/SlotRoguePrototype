@@ -60,7 +60,7 @@ namespace SlotRogue.Game
 
         void Start()
         {
-            var found = FindObjectsByType<GameModule>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var found = FindObjectsByType<GameModule>(FindObjectsInactive.Include);
             modules.AddRange(found);
             modules.Sort((a, b) => a.Order.CompareTo(b.Order));
             foreach (var m in modules) m.Attach(this);

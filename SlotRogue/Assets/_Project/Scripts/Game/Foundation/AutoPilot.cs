@@ -34,11 +34,26 @@ namespace SlotRogue.Game
             if (pilot.shotDir != null) Directory.CreateDirectory(pilot.shotDir);
         }
 
+        bool forceDrive;
+
+        /// <summary>테스트용: 명령줄 인자 없이 자동 플레이를 켠다 (스크린샷 없음).</summary>
+        public static AutoPilot Drive(GameManager game, float delay)
+        {
+            var pilot = game.gameObject.AddComponent<AutoPilot>();
+            pilot.game = game;
+            pilot.delay = delay;
+            pilot.forceDrive = true;
+            return pilot;
+        }
+
+        /// <summary>지금까지 수행한 행동 수.</summary>
+        public int Actions { get; private set; }
+
         IEnumerator Start()
         {
             yield return new WaitForSeconds(1f);
             yield return Shot("start");
-            bool drive = HasArg("-autopilot");
+            bool drive = forceDrive || HasArg("-autopilot");
             while (true)
             {
                 while (game.InputLocked) yield return null;
@@ -46,6 +61,7 @@ namespace SlotRogue.Game
                 if (!drive) { yield return Shot("idle"); continue; }
 
                 string action = Act();
+                Actions++;
                 // 연출 도중 한 장, 연출이 끝난 뒤 한 장
                 yield return new WaitForSeconds(0.25f);
                 if (game.InputLocked) yield return Shot(action + "_mid");
