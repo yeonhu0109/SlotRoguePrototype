@@ -48,3 +48,17 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ── 본 프로젝트 SlotRogue ──
+SlotRogue/[Ll]ibrary/
+SlotRogue/[Tt]emp/
+SlotRogue/[Oo]bj/
+SlotRogue/[Bb]uild/
+SlotRogue/[Bb]uilds/
+SlotRogue/[Ll]ogs/
+SlotRogue/[Uu]ser[Ss]ettings/
+SlotRogue/[Mm]emoryCaptures/
+SlotRogue/[Rr]ecordings/
+# 외부 구매/다운로드 아트 에셋 — 라이선스상 재배포 금지, 공개 저장소에 올리지 않는다 (ProjectSetup.SetupAll이 분할·연결)
+SlotRogue/Assets/_Project/ThirdParty/
+SlotRogue/Assets/_Project/ThirdParty.meta

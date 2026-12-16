@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61c5d29da5ae1f245aa5816ddbc47438, type: 3}
+  m_Name: VisualCatalog
+  m_EditorClassIdentifier: SlotRogue.Game::SlotRogue.Game.VisualCatalog
+  symbols:
+  - Symbol: 0
+    Icon: {fileID: -934156452, guid: fc85696cc76143c4db6b7d42a99d0d6a, type: 3}
+    FallbackIcon: {fileID: 21300000, guid: a05e5b8773ea33a4095b69e410b63311, type: 3}
+    Color: {r: 0.9, g: 0.62, b: 0.32, a: 1}
+  - Symbol: 1
+    Icon: {fileID: 1831984639, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+    FallbackIcon: {fileID: 21300000, guid: aeaa0470d95fbfd459b2f978028f5c6e, type: 3}
+    Color: {r: 0.55, g: 0.7, b: 0.95, a: 1}
+  - Symbol: 2
+    Icon: {fileID: -680564571, guid: fc85696cc76143c4db6b7d42a99d0d6a, type: 3}
+    FallbackIcon: {fileID: 21300000, guid: 5a296b722d89fab4fab66495054a122b, type: 3}
+    Color: {r: 0.92, g: 0.22, b: 0.25, a: 1}
+  - Symbol: 3
+    Icon: {fileID: -342641343, guid: 693e6dfef2ecdaa48a9552d9e6c181c4, type: 3}
+    FallbackIcon: {fileID: 21300000, guid: b6e7cd7ddb731fe4e9edffb6a7945b55, type: 3}
+    Color: {r: 0.72, g: 0.42, b: 0.95, a: 1}
+  - Symbol: 4
+    Icon: {fileID: 0}
+    FallbackIcon: {fileID: 21300000, guid: 0335e959fea3d784281bb64a0a265c0f, type: 3}
+    Color: {r: 0.75, g: 0.75, b: 0.8, a: 1}
+  - Symbol: 5
+    Icon: {fileID: -586146899, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+    FallbackIcon: {fileID: 21300000, guid: df19c2ebedd250748a7c3508b493d92a, type: 3}
+    Color: {r: 1, g: 0.82, b: 0.3, a: 1}
+  - Symbol: 6
+    Icon: {fileID: 0}
+    FallbackIcon: {fileID: 21300000, guid: 3b7becfd73d8b2e43834ec685658f5ed, type: 3}
+    Color: {r: 0.4, g: 0.92, b: 0.55, a: 1}
+  - Symbol: 7
+    Icon: {fileID: 0}
+    FallbackIcon: {fileID: 21300000, guid: ee0573a9361139c4ba6e8eaeffdfa487, type: 3}
+    Color: {r: 0.38, g: 0.88, b: 0.95, a: 1}
+  relics: []
+  dealerFrames:
+  - {fileID: -1955237679, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
+  - {fileID: 393057573, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
+  - {fileID: -1366546893, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
+  - {fileID: -849966229, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
+  dealerFloors:
+  - Label: "\uCDE8\uD55C \uB3C4\uBC15\uAFBC"
+    Tint: {r: 1, g: 0.82, b: 0.74, a: 1}
+    RedEyes: 0
+  - Label: "\uCE74\uB4DC \uCE74\uC6B4\uD130"
+    Tint: {r: 0.72, g: 0.84, b: 1, a: 1}
+    RedEyes: 0
+  - Label: "\uC2EC\uC5F0\uC758 \uB51C\uB7EC"
+    Tint: {r: 0.32, g: 0.27, b: 0.33, a: 1}
+    RedEyes: 1
+  chipStacks:
+  - {fileID: -1801291172, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -256904216, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 24796420, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -1552932064, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 1837223927, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -1949705970, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 359917074, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -586146899, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -205131871, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 168143170, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 1180328816, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 1853666445, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -700597541, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: -486286438, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 1153278806, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
+  - {fileID: 1831984639, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
