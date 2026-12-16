@@ -45,7 +45,19 @@ MonoBehaviour:
     Icon: {fileID: 0}
     FallbackIcon: {fileID: 21300000, guid: ee0573a9361139c4ba6e8eaeffdfa487, type: 3}
     Color: {r: 0.38, g: 0.88, b: 0.95, a: 1}
-  relics: []
+  relics:
+  - Relic: 0
+    Icon: {fileID: 21300000, guid: c636bdd04ec764a46abc2ea7fc02564d, type: 3}
+  - Relic: 1
+    Icon: {fileID: 21300000, guid: 7d47ef54f09c08540b00d125af95bd15, type: 3}
+  - Relic: 2
+    Icon: {fileID: 21300000, guid: 916260b4061658c4e8acd453d7b8762b, type: 3}
+  - Relic: 3
+    Icon: {fileID: 21300000, guid: c62cd90967a646b48b7f632818396129, type: 3}
+  - Relic: 4
+    Icon: {fileID: 21300000, guid: 1d90b52e879ee4f42a89667071af18b0, type: 3}
+  - Relic: 5
+    Icon: {fileID: 21300000, guid: e0a54535fbc23f44bac391d7bb7130f8, type: 3}
   dealerFrames:
   - {fileID: -1955237679, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
   - {fileID: 393057573, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
