@@ -31,7 +31,7 @@ namespace SlotRogue.View
         const float ArcHalfWidth = 560f;
         const float ArcDrop = 22f;
         const float ArcAngle = 6f;
-        const float HoverScale = 1.28f;
+        const float HoverScale = 1.5f;     // 아트 1픽셀 = 9단위 (1080p 9px / 720p 6px로 정수라 픽셀이 고르다)
         const float HoverBottom = 40f;
         const float JokerScale = 1.12f;
         const float JokerLift = 92f;
@@ -103,13 +103,9 @@ namespace SlotRogue.View
 
         void BuildHint()
         {
-            var pill = UIFactory.Image(Rig.HandLayer, "CopyHint", new Color(0.07f, 0.03f, 0.09f, 0.94f));
-            pill.raycastTarget = false;
-            UIFactory.Place(pill.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(HandCenterX, 424f), new Vector2(660f, 48f));
-            var outline = pill.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(JokerPurple.r, JokerPurple.g, JokerPurple.b, 0.8f);
-            outline.effectDistance = new Vector2(2f, -2f);
-            var text = UIFactory.Text(pill.rectTransform, "Text", "복제할 카드를 고르세요 (클릭 · 1~8)   <color=#a99bb8>Esc · 우클릭: 취소</color>", 22, JokerLight);
+            var pill = HudUI.Panel(Rig.HandLayer, "CopyHint", new Color(0.08f, 0.04f, 0.1f, 0.96f), JokerPurple);
+            UIFactory.Place(pill.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(HandCenterX, 474f), new Vector2(672f, 60f));
+            var text = HudUI.Label(pill.rectTransform, "Text", "복제할 카드를 고르세요 (클릭 · 1~8)   <color=#a99bb8>Esc · 우클릭: 취소</color>", 22, JokerLight);
             UIFactory.Stretch(text.rectTransform);
             hintGroup = pill.gameObject.AddComponent<CanvasGroup>();
             hintGroup.blocksRaycasts = false;
@@ -118,40 +114,25 @@ namespace SlotRogue.View
 
         void BuildEndTurn()
         {
-            // 우하단 x 1620~1880, y 40~140
+            // 우하단 x 1626~1890, y 42~138 (슬롯 조작부 y150 아래)
             endRoot = UIFactory.Rect(Rig.HandLayer, "EndTurn");
-            UIFactory.Place(endRoot, new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-170f, 90f), new Vector2(260f, 100f));
+            UIFactory.Place(endRoot, new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-162f, 90f), new Vector2(264f, 96f));
 
             endGlow = UIFactory.Image(endRoot, "Glow", Color.clear, ProceduralArt.SoftGlow, false);
             endGlow.raycastTarget = false;
-            endGlow.rectTransform.sizeDelta = new Vector2(420f, 240f);
+            endGlow.rectTransform.sizeDelta = new Vector2(384f, 240f);
 
-            endTurn = UIFactory.Button(endRoot, "Button", "턴 종료", PressEndTurn, 34);
+            endTurn = UIFactory.Button(endRoot, "Button", "턴 종료", PressEndTurn, 33);
             UIFactory.Stretch((RectTransform)endTurn.transform);
-            var bg = endTurn.GetComponent<Image>();
-            bg.color = new Color(0.4f, 0.07f, 0.08f);
-            var outline = endTurn.GetComponent<Outline>();
-            outline.effectColor = Theme.Brass;
-            outline.effectDistance = new Vector2(2.5f, -2.5f);
-
-            var line = UIFactory.Image(endTurn.transform, "InnerLine", new Color(1f, 0.82f, 0.45f, 0.55f), HandArt.OutlineRect, false);
-            line.type = Image.Type.Sliced;
-            line.raycastTarget = false;
-            UIFactory.Stretch(line.rectTransform);
-            line.rectTransform.offsetMin = new Vector2(7f, 7f);
-            line.rectTransform.offsetMax = new Vector2(-7f, -7f);
+            HudUI.PixelButton(endTurn, new Color(0.42f, 0.08f, 0.09f), Theme.Brass);
 
             endLabel = endTurn.GetComponentInChildren<Text>();
-            endLabel.fontStyle = FontStyle.Bold;
-            var shadow = endLabel.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
-            shadow.effectDistance = new Vector2(2f, -2f);
+            endLabel.rectTransform.offsetMin = new Vector2(0f, 2f);
 
-            var key = UIFactory.Text(endTurn.transform, "Key", "E", 17, new Color(1f, 0.85f, 0.6f, 0.55f), TextAnchor.LowerRight);
-            key.fontStyle = FontStyle.Bold;
+            var key = UIFactory.Text(endTurn.transform, "Key", "E", 16, new Color(1f, 0.85f, 0.6f, 0.6f), TextAnchor.LowerRight);
             UIFactory.Stretch(key.rectTransform);
-            key.rectTransform.offsetMin = new Vector2(10f, 9f);
-            key.rectTransform.offsetMax = new Vector2(-14f, -9f);
+            key.rectTransform.offsetMin = new Vector2(18f, 18f);
+            key.rectTransform.offsetMax = new Vector2(-21f, -18f);
         }
 
         // ───────────── GameModule 콜백 ─────────────
@@ -609,7 +590,7 @@ namespace SlotRogue.View
             var w = c.Rect.position;
             fx.Glow(w, Theme.Gold, 60f, 240f, 0.3f, 0.9f);
             fx.Stars(w, Theme.Gold, 6, 90f, 0.35f, 20f);
-            fx.FloatText(w, "칩 +1", Theme.Gold, 30, 70f, 0.7f, ProceduralArt.SymbolIcon(SymbolType.GoldenChip));
+            fx.FloatText(w, "칩 +1", Theme.Gold, 33, 70f, 0.7f, ProceduralArt.SymbolIcon(SymbolType.GoldenChip));
             yield return Anim(0.08f, t => c.SetPose(stop, 0f, Mathf.Lerp(0.55f, 0.05f, t)), c);
             RemoveDetached(c);
         }

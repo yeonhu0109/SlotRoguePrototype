@@ -63,40 +63,43 @@ namespace SlotRogue.View
             BuildLog();
         }
 
+        // 레이아웃 (캔버스 1920×1080, 왼쪽 아래 원점, 6단위 격자):
+        //   적 HUD    x 510~1410, y 930~1068 (상단 중앙)
+        //   로그      x 1446~1896, y 786~1056 (우상단 — 슬롯 머신(왼쪽)·딜러(중앙)·슬롯 조작부(우측 y≤760)와 안 겹침)
+        //   플레이어  x 24~408,   y 6~294   (좌하단 — SlotArea y300 아래)
         void BuildEnemyHud()
         {
-            var panel = HudUI.Panel(Rig.HudLayer, "EnemyHud", new Color(0.03f, 0.025f, 0.03f, 0.78f), new Color(0.55f, 0.42f, 0.22f, 0.55f));
-            var rt = UIFactory.Place(panel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(900f, 112f));
+            var panel = HudUI.Panel(Rig.HudLayer, "EnemyHud", new Color(0.06f, 0.045f, 0.05f, 0.94f), new Color(0.5f, 0.38f, 0.2f, 1f));
+            var rt = UIFactory.Place(panel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(900f, 138f));
 
-            enemyName = HudUI.Label(rt, "Name", "", 34, Theme.Text);
-            enemyName.fontStyle = FontStyle.Bold;
-            UIFactory.Place(enemyName.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(560f, 46f));
+            enemyName = HudUI.Label(rt, "Name", "", 33, Theme.Text);
+            UIFactory.Place(enemyName.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(540f, 48f));
 
             // 층 진행: 마름모 3개 + "1층 / 3"
             for (int i = 0; i < EnemyRoster.Count; i++)
             {
                 var pip = HudUI.Icon(rt, "FloorPip", HudArt.Diamond, Color.gray);
-                HudUI.TopLeft(pip.rectTransform, 22f + i * 22f, -16f, 16f, 24f);
+                HudUI.TopLeft(pip.rectTransform, 30f + i * 36f, -24f, 30f, 42f);
                 floorPips.Add(pip);
             }
-            floorText = HudUI.Label(rt, "Floor", "", 20, Theme.TextDim, TextAnchor.MiddleLeft);
-            HudUI.TopLeft(floorText.rectTransform, 92f, -12f, 120f, 30f);
+            floorText = HudUI.Label(rt, "Floor", "", 22, Theme.TextDim, TextAnchor.MiddleLeft);
+            HudUI.TopLeft(floorText.rectTransform, 144f, -24f, 132f, 42f);
 
-            enemyBar = new HudBar(rt, "EnemyHp", new Vector2(620f, 32f), new Color(0.72f, 0.08f, 0.1f), 22);
-            UIFactory.Place(enemyBar.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -62f), new Vector2(620f, 32f));
+            enemyBar = new HudBar(rt, "EnemyHp", new Vector2(600f, HudBar.Height), new Color(0.78f, 0.1f, 0.12f), 22);
+            UIFactory.Place(enemyBar.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -72f), new Vector2(600f, HudBar.Height));
 
-            enemyBlock = new HudBadge(rt, "EnemyBlock", HudArt.Shield, 54f, 24, Color.white, true);
-            UIFactory.Place(enemyBlock.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-352f, -78f), enemyBlock.Root.sizeDelta);
-            enemyStake = new HudBadge(rt, "EnemyStake", HudArt.StakeUp, 46f, 26, Theme.Gold, false);
-            UIFactory.Place(enemyStake.Root, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f), new Vector2(322f, -78f), enemyStake.Root.sizeDelta);
-            var stakeLabel = HudUI.Label(rt, "StakeLabel", "판돈", 15, Theme.TextDim, TextAnchor.MiddleLeft, false);
-            UIFactory.Place(stakeLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f), new Vector2(322f, -38f), new Vector2(80f, 20f));
+            enemyBlock = new HudBadge(rt, "EnemyBlock", HudArt.Shield, HudArt.IconUnits, 22, Color.white, true);
+            UIFactory.Place(enemyBlock.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-354f, -96f), enemyBlock.Root.sizeDelta);
+            enemyStake = new HudBadge(rt, "EnemyStake", HudArt.StakeUp, HudArt.IconUnits, 22, Theme.Gold, false);
+            UIFactory.Place(enemyStake.Root, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f), new Vector2(312f, -96f), enemyStake.Root.sizeDelta);
+            var stakeLabel = HudUI.Label(rt, "StakeLabel", "판돈", 16, Theme.TextDim, TextAnchor.MiddleLeft, false);
+            UIFactory.Place(stakeLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f), new Vector2(390f, -42f), new Vector2(72f, 24f));
         }
 
         void BuildIntent()
         {
             intentRoot = UIFactory.Rect(Rig.HudLayer, "Intent");
-            UIFactory.Place(intentRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(300f, 100f));
+            UIFactory.Place(intentRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(300f, 108f));
             intentGroup = intentRoot.gameObject.AddComponent<CanvasGroup>();
             intentGroup.blocksRaycasts = false;
             intentGroup.alpha = 0f;
@@ -105,60 +108,66 @@ namespace SlotRogue.View
 
         void BuildPlayerHud()
         {
-            var panel = HudUI.Panel(Rig.HudLayer, "PlayerHud", new Color(0.03f, 0.025f, 0.03f, 0.8f), new Color(0.55f, 0.42f, 0.22f, 0.55f));
-            var rt = UIFactory.Place(panel.rectTransform, Vector2.zero, Vector2.zero, new Vector2(30f, 14f), new Vector2(370f, 276f));
+            var panel = HudUI.Panel(Rig.HudLayer, "PlayerHud", new Color(0.06f, 0.045f, 0.05f, 0.94f), new Color(0.5f, 0.38f, 0.2f, 1f));
+            var rt = UIFactory.Place(panel.rectTransform, Vector2.zero, Vector2.zero, new Vector2(24f, 6f), new Vector2(384f, 288f));
+            float icon = HudArt.IconUnits;
 
-            // HP
+            // HP 줄 (y -12 ~ -72)
             var heart = HudUI.Icon(rt, "Heart", HudArt.Heart, Color.white);
-            HudUI.TopLeft(heart.rectTransform, 10f, -12f, 38f, 38f);
-            playerBar = new HudBar(rt, "PlayerHp", new Vector2(226f, 32f), new Color(0.78f, 0.12f, 0.14f), 20);
-            HudUI.TopLeft(playerBar.Root, 52f, -15f, 226f, 32f);
-            playerBlock = new HudBadge(rt, "PlayerBlock", HudArt.Shield, 58f, 24, Color.white, true);
-            UIFactory.Place(playerBlock.Root, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(318f, -31f), playerBlock.Root.sizeDelta);
+            HudUI.TopLeft(heart.rectTransform, 12f, -12f, icon, icon);
+            playerBar = new HudBar(rt, "PlayerHp", new Vector2(222f, HudBar.Height), new Color(0.8f, 0.14f, 0.16f), 22);
+            HudUI.TopLeft(playerBar.Root, 78f, -18f, 222f, HudBar.Height);
+            playerBlock = new HudBadge(rt, "PlayerBlock", HudArt.Shield, icon, 22, Color.white, true);
+            UIFactory.Place(playerBlock.Root, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(342f, -42f), playerBlock.Root.sizeDelta);
 
-            // AP
-            var apLabel = HudUI.Label(rt, "ApLabel", "AP", 24, Theme.Gold, TextAnchor.MiddleLeft);
-            apLabel.fontStyle = FontStyle.Bold;
-            HudUI.TopLeft(apLabel.rectTransform, 14f, -62f, 50f, 44f);
+            // AP 줄 (y -78 ~ -132)
+            var apLabel = HudUI.Label(rt, "ApLabel", "AP", 22, Theme.Gold, TextAnchor.MiddleLeft);
+            HudUI.TopLeft(apLabel.rectTransform, 18f, -78f, 54f, 54f);
             orbRow = UIFactory.Rect(rt, "Orbs");
-            HudUI.TopLeft(orbRow, 62f, -62f, 300f, 44f);
+            HudUI.TopLeft(orbRow, 78f, -78f, 300f, 54f);
 
-            // 칩 / 리롤 토큰
+            // 칩 / 리롤 토큰 줄 (y -138 ~ -198)
             chipsRoot = UIFactory.Rect(rt, "Chips");
-            HudUI.TopLeft(chipsRoot, 10f, -114f, 350f, 40f);
-            var chipIcon = HudUI.Icon(chipsRoot, "ChipIcon", ProceduralArt.SymbolIcon(SymbolType.GoldenChip), Color.white);
-            HudUI.TopLeft(chipIcon.rectTransform, 2f, 0f, 38f, 38f);
-            chipsText = HudUI.Label(chipsRoot, "ChipsText", "", 26, Theme.Gold, TextAnchor.MiddleLeft);
-            HudUI.TopLeft(chipsText.rectTransform, 46f, 0f, 120f, 38f);
+            HudUI.TopLeft(chipsRoot, 12f, -138f, 360f, icon);
+            var chipIcon = HudUI.Icon(chipsRoot, "ChipIcon", HudArt.Chip, Color.white);
+            HudUI.TopLeft(chipIcon.rectTransform, 0f, 0f, icon, icon);
+            chipsText = HudUI.Label(chipsRoot, "ChipsText", "", 22, Theme.Gold, TextAnchor.MiddleLeft);
+            HudUI.TopLeft(chipsText.rectTransform, 66f, 0f, 120f, icon);
             chipsPop = chipsText.gameObject.AddComponent<HudPop>();
             var tokenIcon = HudUI.Icon(chipsRoot, "TokenIcon", HudArt.Token, Color.white);
-            HudUI.TopLeft(tokenIcon.rectTransform, 180f, 0f, 36f, 36f);
-            tokenText = HudUI.Label(chipsRoot, "TokenText", "", 26, new Color(0.6f, 0.95f, 0.92f), TextAnchor.MiddleLeft);
-            HudUI.TopLeft(tokenText.rectTransform, 222f, 0f, 130f, 38f);
+            HudUI.TopLeft(tokenIcon.rectTransform, 192f, 0f, icon, icon);
+            tokenText = HudUI.Label(chipsRoot, "TokenText", "", 22, new Color(0.6f, 0.95f, 0.92f), TextAnchor.MiddleLeft);
+            HudUI.TopLeft(tokenText.rectTransform, 258f, 0f, 96f, icon);
             tokenPop = tokenText.gameObject.AddComponent<HudPop>();
 
-            // 잭팟 게이지 4칸
-            var jpLabel = HudUI.Label(rt, "JackpotLabel", "잭팟", 20, Theme.Gold, TextAnchor.MiddleLeft);
-            HudUI.TopLeft(jpLabel.rectTransform, 14f, -162f, 60f, 28f);
+            // 잭팟 게이지 4칸 (y -204 ~ -234)
+            var jpLabel = HudUI.Label(rt, "JackpotLabel", "잭팟", 16, Theme.Gold, TextAnchor.MiddleLeft);
+            HudUI.TopLeft(jpLabel.rectTransform, 18f, -204f, 66f, 30f);
             for (int i = 0; i < Battle.JackpotMax; i++)
             {
-                var cell = HudUI.Panel(rt, "Gauge" + i, GaugeOff, new Color(0.75f, 0.58f, 0.25f, 0.6f));
-                cell.pixelsPerUnitMultiplier = 4f;
-                HudUI.TopLeft(cell.rectTransform, 74f + i * 70f, -164f, 62f, 24f);
+                var cell = HudUI.Pill(rt, "Gauge" + i, Color.white, new Color(0.05f, 0.04f, 0.03f, 1f));
+                HudUI.TopLeft(cell.rectTransform, 84f + i * 72f, -204f, 66f, 30f);
                 gaugeCells.Add(cell);
                 gaugePops.Add(cell.gameObject.AddComponent<HudPop>());
             }
 
-            // 상태효과 칩 (최대 2줄)
+            // 상태효과 칩 (최대 2줄, y -240 ~ -282)
             statusRow = UIFactory.Rect(rt, "Status");
-            HudUI.TopLeft(statusRow, 10f, -202f, 350f, 66f);
+            HudUI.TopLeft(statusRow, 12f, -240f, 360f, 48f);
         }
 
         void BuildLog()
         {
-            logText = HudUI.Label(Rig.HudLayer, "Log", "", 17, new Color(0.75f, 0.72f, 0.68f, 0.55f), TextAnchor.UpperLeft, false);
-            UIFactory.Place(logText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -186f), new Vector2(350f, 220f));
-            logText.verticalOverflow = VerticalWrapMode.Truncate;
+            var panel = HudUI.Panel(Rig.HudLayer, "LogPanel", new Color(0.03f, 0.025f, 0.03f, 0.72f), new Color(0f, 0f, 0f, 0f));
+            UIFactory.Place(panel.rectTransform, Vector2.one, Vector2.one, new Vector2(-24f, -24f), new Vector2(450f, 270f));
+            logText = HudUI.Label(panel.rectTransform, "Log", "", 16, new Color(0.75f, 0.72f, 0.68f, 0.85f), TextAnchor.LowerLeft, false);
+            UIFactory.Stretch(logText.rectTransform);
+            logText.rectTransform.offsetMin = new Vector2(18f, 12f);
+            logText.rectTransform.offsetMax = new Vector2(-12f, -12f);
+            logText.lineSpacing = 1.1f;
+            // 오래된 줄이 위로 넘치면 패널 안에서 잘린다 (새 줄이 항상 아래에 보이도록)
+            logText.verticalOverflow = VerticalWrapMode.Overflow;
+            panel.gameObject.AddComponent<RectMask2D>().padding = new Vector4(0f, 12f, 0f, 12f);
         }
 
         // ───────────── 이벤트 ─────────────
@@ -384,11 +393,11 @@ namespace SlotRogue.View
 
         IEnumerator FloatRoutine(string text, Color color, Vector2 pos, int size, float rise, float life, bool punch, float popAmount)
         {
+            size = PixelFontSize(size);
             var t = HudUI.Label(Rig.FxLayer, "Float", text, size, color);
-            t.fontStyle = FontStyle.Bold;
-            var shadow = t.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
-            shadow.effectDistance = new Vector2(3f, -4f);
+            // 픽셀 폰트용 굵은 그림자 (폰트 2픽셀)
+            float d = Mathf.Max(3f, Mathf.Round(size / 11f) * 2f);
+            HudUI.PixelShadow(t).effectDistance = new Vector2(d, -d);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             var rt = t.rectTransform;
             UIFactory.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(600f, size * 1.4f));
@@ -396,36 +405,46 @@ namespace SlotRogue.View
             while (elapsed < life)
             {
                 float k = elapsed / life;
-                float s = punch ? 1f + popAmount * Mathf.Max(0f, 1f - k * 6f) : Mathf.Lerp(0.7f, 1f, Mathf.Min(1f, k * 8f));
+                // 펀치는 계단식(1.0 / 1+pop)으로: 부드러운 확대는 픽셀 폰트를 뭉갠다
+                float s = punch ? (k < 0.12f ? 1f + popAmount : 1f) : 1f;
                 rt.localScale = Vector3.one * s;
-                rt.anchoredPosition = pos + new Vector2(0f, rise * Ease.OutCubic(k));
-                t.color = new Color(color.r, color.g, color.b, color.a * (k < 0.6f ? 1f : 1f - (k - 0.6f) / 0.4f));
+                // 떠오르는 위치는 아트 1픽셀(6단위) 격자에 맞춘다
+                float y = Mathf.Round(rise * Ease.OutCubic(k) / SceneRig.PixelScale) * SceneRig.PixelScale;
+                rt.anchoredPosition = pos + new Vector2(0f, y);
+                // 사라질 때도 알파를 4단계로 끊는다
+                float a = k < 0.6f ? 1f : Mathf.Ceil((1f - (k - 0.6f) / 0.4f) * 4f) / 4f;
+                t.color = new Color(color.r, color.g, color.b, color.a * a);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
             Destroy(t.gameObject);
         }
 
+        /// <summary>큰 글자 크기를 Galmuri11이 또렷한 11의 배수로 맞춘다 (작은 글자는 그대로).</summary>
+        static int PixelFontSize(int size) => size < 22 ? size : Mathf.Max(22, Mathf.RoundToInt(size / 11f) * 11);
+
         void Banner(string text, Color color) => StartCoroutine(BannerRoutine(text, color));
 
         IEnumerator BannerRoutine(string text, Color color)
         {
-            var band = UIFactory.Image(Rig.FxLayer, "Banner", new Color(0f, 0f, 0f, 0f), HudArt.Band, false);
-            band.raycastTarget = false;
+            // 픽셀 패널 띠가 옆에서 미끄러져 들어와 잠시 머문 뒤 반대쪽으로 빠진다 (6단위 격자 이동)
+            var band = HudUI.Panel(Rig.FxLayer, "Banner", new Color(0.05f, 0.035f, 0.04f, 0.95f), new Color(color.r * 0.7f, color.g * 0.7f, color.b * 0.7f, 1f));
+            var group = band.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
             var rt = band.rectTransform;
-            UIFactory.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(980f, 96f));
-            var label = HudUI.Label(rt, "Text", text, 48, color);
-            label.fontStyle = FontStyle.Bold;
+            UIFactory.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(540f, 96f));
+            var label = HudUI.Label(rt, "Text", text, 44, color);
             UIFactory.Stretch(label.rectTransform);
             const float life = 1.0f;
             float elapsed = 0f;
             while (elapsed < life)
             {
                 float k = elapsed / life;
-                float a = k < 0.15f ? k / 0.15f : k > 0.7f ? 1f - (k - 0.7f) / 0.3f : 1f;
-                band.color = new Color(0f, 0f, 0f, 0.65f * a);
-                label.color = new Color(color.r, color.g, color.b, a);
-                rt.anchoredPosition = new Vector2(Mathf.Lerp(-40f, 40f, k), 150f);
+                float x = k < 0.15f ? Mathf.Lerp(-240f, 0f, Ease.OutCubic(k / 0.15f))
+                    : k > 0.75f ? Mathf.Lerp(0f, 240f, Ease.InCubic((k - 0.75f) / 0.25f)) : 0f;
+                float a = k < 0.15f ? k / 0.15f : k > 0.75f ? 1f - (k - 0.75f) / 0.25f : 1f;
+                group.alpha = Mathf.Ceil(a * 4f) / 4f;
+                rt.anchoredPosition = new Vector2(Mathf.Round(x / SceneRig.PixelScale) * SceneRig.PixelScale, 150f);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
@@ -509,7 +528,7 @@ namespace SlotRogue.View
             {
                 var orb = HudUI.Icon(orbRow, "Orb", HudArt.Orb, Color.white);
                 orb.gameObject.AddComponent<HudPop>();
-                HudUI.TopLeft(orb.rectTransform, orbs.Count * 48f, -2f, 40f, 40f);
+                HudUI.TopLeft(orb.rectTransform, orbs.Count * 60f, 0f, 54f, 54f);
                 orbs.Add(orb);
             }
             for (int i = 0; i < orbs.Count; i++)
@@ -524,7 +543,7 @@ namespace SlotRogue.View
             shownAp = ap;
         }
 
-        void SetChips(int chips) => chipsText.text = $"{chips} <size=16><color=#a09890>칩</color></size>";
+        void SetChips(int chips) => chipsText.text = $"{chips}<size=16><color=#a09890> 칩</color></size>";
 
         void SetCell(int i, bool on)
         {
@@ -549,13 +568,12 @@ namespace SlotRogue.View
             float x = 0f, y = 0f;
             foreach (var (text, color) in items)
             {
-                var pill = HudUI.Panel(statusRow, "Status", new Color(color.r * 0.18f, color.g * 0.18f, color.b * 0.18f, 0.95f), new Color(color.r, color.g, color.b, 0.7f));
-                pill.pixelsPerUnitMultiplier = 3f;
-                var label = HudUI.Label(pill.rectTransform, "Text", text, 18, color, TextAnchor.MiddleCenter, false);
+                var pill = HudUI.Pill(statusRow, "Status", new Color(color.r * 0.2f, color.g * 0.2f, color.b * 0.2f, 1f), color);
+                var label = HudUI.Label(pill.rectTransform, "Text", text, 16, color, TextAnchor.MiddleCenter, false);
                 UIFactory.Stretch(label.rectTransform);
-                float w = label.preferredWidth + 22f;
-                if (x > 0f && x + w > 350f) { x = 0f; y -= 33f; }
-                HudUI.TopLeft(pill.rectTransform, x, y, w, 28f);
+                float w = Mathf.Ceil((label.preferredWidth + 24f) / SceneRig.PixelScale) * SceneRig.PixelScale;
+                if (x > 0f && x + w > 360f) { x = 0f; y -= 24f; }
+                HudUI.TopLeft(pill.rectTransform, x, y, w, 24f);
                 pill.gameObject.AddComponent<HudPop>().Pop(0.25f);
                 x += w + 6f;
             }
@@ -585,31 +603,30 @@ namespace SlotRogue.View
             if (intent.Strength > 0) parts.Add((HudArt.StakeUp, new Color(0.85f, 0.62f, 0.2f), $"+{intent.Strength}", Theme.Gold));
             if (intent.Burn > 0) parts.Add((HudArt.Flame, new Color(0.95f, 0.42f, 0.1f), $"{intent.Burn}장", new Color(1f, 0.65f, 0.3f)));
 
-            const float partW = 112f;
+            const float partW = 120f;
             float total = parts.Count * partW;
+            float iconSize = HudArt.IconUnits;
             for (int i = 0; i < parts.Count; i++)
             {
                 var (sprite, ring, num, numColor) = parts[i];
-                float x = -total * 0.5f + i * partW + 36f;
-                var plateRing = HudUI.Icon(intentRoot, "Ring", ProceduralArt.Circle, new Color(ring.r, ring.g, ring.b, 0.95f));
-                UIFactory.Place(plateRing.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 64f), new Vector2(68f, 68f));
-                var plate = HudUI.Icon(intentRoot, "Plate", ProceduralArt.Circle, new Color(0.05f, 0.04f, 0.05f, 0.95f));
-                UIFactory.Place(plate.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 64f), new Vector2(60f, 60f));
+                float x = Mathf.Round((-total * 0.5f + i * partW + 42f) / SceneRig.PixelScale) * SceneRig.PixelScale;
+                // 아이콘 받침: 의도 색 테두리의 어두운 픽셀 패널
+                var plate = HudUI.Panel(intentRoot, "Plate", new Color(0.05f, 0.04f, 0.05f, 0.95f), new Color(ring.r, ring.g, ring.b, 1f));
+                UIFactory.Place(plate.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 66f), new Vector2(84f, 84f));
                 var icon = HudUI.Icon(intentRoot, "Icon", sprite, Color.white);
-                UIFactory.Place(icon.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 64f), new Vector2(44f, 44f));
+                UIFactory.Place(icon.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 66f), new Vector2(iconSize, iconSize));
                 if (sprite == HudArt.Sword && b.NegateNextAttack)
                 {
                     var ban = HudUI.Icon(intentRoot, "Ban", HudArt.Ban, Color.white);
-                    UIFactory.Place(ban.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 64f), new Vector2(58f, 58f));
+                    UIFactory.Place(ban.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(x, 66f), new Vector2(iconSize, iconSize));
                 }
-                var label = HudUI.Label(intentRoot, "Num", num, 34, numColor, TextAnchor.MiddleLeft);
-                label.fontStyle = FontStyle.Bold;
+                var label = HudUI.Label(intentRoot, "Num", num, 33, numColor, TextAnchor.MiddleLeft);
                 label.horizontalOverflow = HorizontalWrapMode.Overflow;
-                UIFactory.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 0.5f), new Vector2(x + 38f, 64f), new Vector2(70f, 44f));
+                UIFactory.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 0.5f), new Vector2(x + 48f, 66f), new Vector2(72f, 44f));
             }
-            var desc = HudUI.Label(intentRoot, "Desc", intent.Describe(e.Strength), 17, new Color(0.9f, 0.82f, 0.65f), TextAnchor.MiddleCenter);
+            var desc = HudUI.Label(intentRoot, "Desc", intent.Describe(e.Strength), 16, new Color(0.9f, 0.82f, 0.65f), TextAnchor.MiddleCenter);
             desc.horizontalOverflow = HorizontalWrapMode.Overflow;
-            UIFactory.Place(desc.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 16f), new Vector2(400f, 24f));
+            UIFactory.Place(desc.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(400f, 24f));
 
             if (hadOld || intentGroup.alpha < 0.5f) intentPop.Pop(0.3f);
         }
@@ -648,9 +665,9 @@ namespace SlotRogue.View
                 if (!intentFiring)
                     intentGroup.alpha = Mathf.MoveTowards(intentGroup.alpha, show ? 1f : 0f, Time.deltaTime * 5f);
                 var pos = Rig.ToLayer(Rig.DealerIntent, Vector2.zero, Rig.HudLayer);
-                float top = Rig.HudLayer.rect.height * 0.5f - 140f - 100f;
+                float top = Rig.HudLayer.rect.height * 0.5f - 156f - 108f; // 적 HUD(y≥930) 아래
                 pos.y = Mathf.Min(pos.y, top);
-                intentRoot.anchoredPosition = pos;
+                intentRoot.anchoredPosition = SnapToPixel(pos);
             }
 
             // 화면 흔들림: 월드 레이어(ShakeRoot)만 픽셀 격자 단위로 움직인다
