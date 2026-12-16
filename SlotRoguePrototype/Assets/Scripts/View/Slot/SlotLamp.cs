@@ -1,24 +1,24 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace SlotRogue.View
 {
-    /// <summary>작은 전구 (Unlit 구 + 카메라를 향한 SoftGlow 헤일로). 밝기 0..1과 색으로 제어.</summary>
+    /// <summary>작은 픽셀 전구 (3×3 전구 + 9×9 헤일로). 밝기 0..1과 색으로 제어.</summary>
     sealed class SlotLamp
     {
-        readonly Renderer bulb, halo;
+        readonly Image bulb, halo;
         readonly Color offColor;
         readonly float haloAlpha;
         float level = -1f;
         Color color;
 
-        public SlotLamp(Transform parent, string name, Vector3 localPos, float size, Color offColor, Vector3 cameraPos,
-            float haloScale = 5f, float haloAlpha = 0.8f)
+        /// <param name="x">전구 왼쪽 아래 (아트 픽셀, 부모 기준)</param>
+        public SlotLamp(Transform parent, string name, int x, int y, Color offColor, float haloAlpha = 0.7f)
         {
             this.offColor = offColor;
             this.haloAlpha = haloAlpha;
-            bulb = SlotArt.Prim(PrimitiveType.Sphere, parent, name, localPos, Vector3.one * size, SlotArt.Unlit).GetComponent<Renderer>();
-            bulb.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            halo = SlotArt.Billboard(parent, name + "_Halo", localPos, size * haloScale, SlotArt.LampGlow, cameraPos, size * 1.5f);
+            halo = SlotArt.Px(parent, name + "_Halo", SlotArt.Halo, x - 3, y - 3);
+            bulb = SlotArt.Px(parent, name, SlotArt.Bulb, x, y);
             Set(0f, Color.white);
         }
 
@@ -30,9 +30,9 @@ namespace SlotRogue.View
             if (Mathf.Approximately(value, level) && c == color) return;
             level = value;
             color = c;
-            SlotArt.Tint(bulb, Color.Lerp(offColor, Color.Lerp(c, Color.white, 0.4f), value));
+            bulb.color = Color.Lerp(offColor, Color.Lerp(c, Color.white, 0.35f), value);
             halo.enabled = value > 0.01f;
-            if (halo.enabled) SlotArt.Tint(halo, new Color(c.r, c.g, c.b, value * haloAlpha));
+            if (halo.enabled) halo.color = new Color(c.r, c.g, c.b, value * haloAlpha);
         }
     }
 }
