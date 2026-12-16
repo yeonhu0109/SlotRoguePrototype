@@ -17,7 +17,7 @@ namespace SlotRogue.View
     ///
     /// WorldLayer 안의 영역 (캔버스 좌표, 왼쪽 아래 원점, 각 영역의 pivot은 중앙):
     ///   TableArea  x 0~1920,   y 0~612   — 테이블 (윗변 y=612)
-    ///   DealerArea x 780~1140, y 480~948 — 딜러 (하반신은 테이블 뒤)
+    ///   DealerArea x 780~1140, y 420~888 — 딜러 (하반신은 테이블 뒤, 머리가 상단 HUD에 가리지 않게)
     ///   SlotArea   x 48~528,   y 300~876 — 슬롯 머신 캐비닛
     /// 다른 모듈이 참조하는 지점 (담당 모듈이 위치를 옮겨도 됨, 사용하는 쪽은 매번 현재 위치를 읽는다):
     ///   SlotCardExit (SlotArea 안) — 정산된 카드가 나오는 배출구
@@ -100,7 +100,7 @@ namespace SlotRogue.View
             rig.ShakeRoot = Layer(canvasGo.transform, "ShakeRoot");
             rig.WorldLayer = Layer(rig.ShakeRoot, "WorldLayer");
             rig.TableArea = Area(rig.WorldLayer, "TableArea", 0, 0, 1920, 612);
-            rig.DealerArea = Area(rig.WorldLayer, "DealerArea", 780, 480, 360, 468);
+            rig.DealerArea = Area(rig.WorldLayer, "DealerArea", 780, 420, 360, 468);
             rig.SlotArea = Area(rig.WorldLayer, "SlotArea", 48, 300, 480, 576);
             rig.SlotCardExit = Point(rig.SlotArea, "SlotCardExit", new Vector2(0f, -204f));
             rig.DealerIntent = Point(rig.DealerArea, "DealerIntent", new Vector2(0f, 270f));

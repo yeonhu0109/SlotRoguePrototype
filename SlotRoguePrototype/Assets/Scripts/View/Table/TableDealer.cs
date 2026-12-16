@@ -17,9 +17,9 @@ namespace SlotRogue.View
         public const int Scale = 2;
         const int Px = SceneRig.PixelScale * Scale;   // 스프라이트 1픽셀 = 캔버스 12
         /// <summary>DealerArea 중앙 기준, 테이블 윗변 (캔버스 y=612).</summary>
-        const float RailY = -102f;
+        const float RailY = -42f;
         /// <summary>의도 아이콘 / 피해 숫자 기준점 (DealerArea 로컬, 연출 오프셋은 매 프레임 더한다).</summary>
-        static readonly Vector2 IntentBase = new Vector2(0f, 276f), HitBase = new Vector2(0f, 36f);
+        static readonly Vector2 IntentBase = new Vector2(276f, 150f), HitBase = new Vector2(0f, 36f);
 
         public Kind Type { get; private set; }
 
