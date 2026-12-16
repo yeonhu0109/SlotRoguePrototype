@@ -108,3 +108,22 @@
 - [x] 2단계 분업: Table(3D 방·테이블 복원 + 2D 딜러 빌보드) / Slot(3D 캐비닛 복원 + 픽셀 심볼) / Shop(1인칭 이동·상점 공간·구매 UI)
 - [x] 3단계 통합: 병합(충돌 없음), 2D 영역 제거, 테스트 29/29, 빌드 성공, 오토파일럿 140장 로그 예외 0
       — 1층 승리 → 상점 구매 → 2층 전투 정상 표시 확인 (사용자 제보 '상점 후 어두운 화면'은 합친 빌드에서 재현 안 됨)
+
+# 본 프로젝트 SlotRogue — 씬·프리팹 전환 (전투+상점 이식)
+
+계획: 프로토타입(런타임 코드 생성)을 `Prototype/`로 옮기고, 새 `SlotRogue/` 프로젝트에서 씬·프리팹 에셋으로 다시 만든다.
+결정: URP / 새 Input System / 그레이박스 + 교체 쉬운 프리팹(루트=동작, `Visual`=모델, 이름 있는 Anchor) / 외부 에셋·Galmuri 로컬 전용 계속 사용.
+
+- [x] 저장소 정리: `SlotRoguePrototype/` → `Prototype/SlotRoguePrototype/`, .gitignore·CREDITS 경로 갱신
+- [x] 기반: 패키지, Core·테스트 복사, Foundation(GameManager·GameModule·Stage·CameraRig·GameInput·VisualCatalog·Sequencer·AutoPilot), 입력 액션 에셋
+- [x] 에디터 도구: ProjectSetup(URP·TMP 픽셀 폰트·RenderTexture·아이콘 굽기·외부 스프라이트 분할·카탈로그·Casino 씬), PixelArtImporter, BuildTools(빌드·Play 없는 씬 촬영), CasinoAssembler
+- [x] 분업(서브 에이전트 4): Table(방·테이블·2D 딜러) / Slot(3D 머신·패널) / Hand+Hud(카드·HUD·오버레이) / Shop(상점 공간·1인칭·구매 UI)
+- [x] 통합: 병합 → CasinoAssembler로 Casino.unity에 설치, PlayMode 스모크 테스트 추가
+
+## 리뷰
+- EditMode 29/29, PlayMode 스모크(전투 → 상점 → 2층 전투, 에러 로그 0) 통과
+- Play 없이 Casino 씬 촬영: 방·테이블·딜러·슬롯 머신이 실제 오브젝트로 보임
+- 빌드 + 오토파일럿 80장: 1층 승리 → 상점 구매 → 2층 전투 정상 표시, 플레이어 로그 Exception 0
+- 한계: 1인칭 걷기·레버 클릭은 사람이 직접 확인 필요. 잭팟·꽝 글자 연출, 딜러 쓰러짐은 스크린샷으로 못 봄.
+  TMP 동적 폰트 에셋이 플레이 중 글리프를 추가해 로컬에서 바뀔 수 있음. 프리팹 빌더를 다시 돌리면 손으로 고친 프리팹이 덮어써짐.
+  "상점 후 어두운 화면"은 원인 후보(카메라·레이어 알파·커서)를 모두 복구하도록 했지만 원래 버그는 재현하지 못함.
