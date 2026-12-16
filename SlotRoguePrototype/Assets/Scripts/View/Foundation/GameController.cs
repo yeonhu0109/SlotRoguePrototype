@@ -57,6 +57,7 @@ namespace SlotRogue.View
             AddModule<SlotMachineView>();
             AddModule<HandView>();
             AddModule<HudView>();
+            AddModule<ShopView>();
 
             AutoPilot.InstallIfRequested(this);
         }
