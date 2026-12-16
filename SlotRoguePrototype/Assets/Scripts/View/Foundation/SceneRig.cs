@@ -8,7 +8,7 @@ namespace SlotRogue.View
     /// 카메라·캔버스·앵커 뼈대. 모듈은 자기 오브젝트를 아래 루트/레이어 밑에 만든다.
     ///
     /// 월드 좌표(미터, y-up): 테이블 윗면 y=0, 플레이어는 -z 쪽, 딜러는 +z 쪽.
-    ///   SlotAnchor   (0, 0, 0.1)   — 슬롯 머신 바닥 중앙 (테이블 위)
+    ///   SlotAnchor   (-1.6, 0, 0.5), y축 -20° — 슬롯 머신 바닥 중앙 (테이블 왼쪽, 정면이 플레이어 쪽을 향함)
     ///   DealerAnchor (0, 0, 2.4)   — 딜러 발밑 중앙 (테이블 너머)
     /// 카메라는 CameraPivot의 자식. 화면 흔들림은 Camera.transform.localPosition만 건드릴 것.
     ///
@@ -43,7 +43,8 @@ namespace SlotRogue.View
             rig.World = new GameObject("World").transform;
             rig.World.SetParent(root, false);
             rig.TableRoot = Child(rig.World, "TableRoot", Vector3.zero);
-            rig.SlotAnchor = Child(rig.World, "SlotAnchor", new Vector3(0f, 0f, 0.1f));
+            rig.SlotAnchor = Child(rig.World, "SlotAnchor", new Vector3(-1.6f, 0f, 0.5f));
+            rig.SlotAnchor.localRotation = Quaternion.Euler(0f, -20f, 0f); // 정면(-z)이 테이블 중앙·플레이어 쪽을 보도록
             rig.DealerAnchor = Child(rig.World, "DealerAnchor", new Vector3(0f, 0f, 2.4f));
 
             rig.CameraPivot = Child(rig.World, "CameraPivot", new Vector3(0f, 2.3f, -3.6f));

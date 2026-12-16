@@ -9,11 +9,11 @@ namespace SlotRogue.View
     /// <summary>
     /// 방·테이블·조명·소품·딜러. 지하 카지노: 머리 위 스포트라이트 하나(그림자), 차가운 앰비언트/림 라이트,
     /// 녹색 펠트 + 가죽/놋쇠 레일, 칩 더미, 딜러 3종(층별 실루엣).
-    /// SlotAnchor 주변(x ±1.0, z -0.35~0.55, 높이 1.5)은 슬롯 담당 영역이라 비워 둔다.
+    /// 테이블 왼쪽 SlotAnchor 주변(월드 x -2.3~-0.4, z -0.4~0.9, 높이 1.5)은 슬롯 머신 자리라 비워 둔다.
     /// </summary>
     public sealed class TableView : GameModule
     {
-        static readonly Vector3 PlayerRing = new Vector3(-1.7f, 0f, 0.7f);
+        static readonly Vector3 PlayerRing = new Vector3(0f, 0f, 0.35f);
         static readonly Vector3 PotRing = new Vector3(1.7f, 0f, 0.7f);
         static readonly Vector3 DealerStacks = new Vector3(2.3f, 0f, 1.92f);
         const float ChipHeight = 0.018f;
@@ -290,15 +290,15 @@ namespace SlotRogue.View
             // 리볼버 (러시안 룰렛)
             var gun = new GameObject("Revolver").transform;
             gun.SetParent(props, false);
-            gun.localPosition = new Vector3(-2.3f, 0.035f, 0.45f);
-            gun.localEulerAngles = new Vector3(0f, 35f, 0f);
+            gun.localPosition = new Vector3(1.45f, 0.035f, -0.2f);
+            gun.localEulerAngles = new Vector3(0f, -145f, 0f);
             var steel = TableArt.Lit(new Color(0.22f, 0.22f, 0.24f), 0.85f, 0.75f);
             TableArt.Prim(PrimitiveType.Cylinder, gun, "Barrel", new Vector3(0.2f, 0.02f, 0f), new Vector3(0.035f, 0.14f, 0.035f), steel, new Vector3(0f, 0f, 90f));
             TableArt.Prim(PrimitiveType.Cylinder, gun, "Drum", new Vector3(0.0f, 0.015f, 0f), new Vector3(0.1f, 0.045f, 0.1f), steel, new Vector3(0f, 0f, 90f));
             TableArt.Prim(PrimitiveType.Cube, gun, "Frame", new Vector3(-0.07f, 0.01f, 0f), new Vector3(0.1f, 0.06f, 0.04f), steel);
             TableArt.Prim(PrimitiveType.Cube, gun, "Grip", new Vector3(-0.15f, -0.005f, 0f), new Vector3(0.16f, 0.045f, 0.05f), TableArt.Lit(new Color(0.3f, 0.14f, 0.07f), 0f, 0.6f, TableArt.Wood), new Vector3(0f, 0f, 0f));
             for (int i = 0; i < 2; i++)
-                TableArt.Prim(PrimitiveType.Capsule, props, "Bullet", new Vector3(-2.0f + i * 0.07f, 0.014f, 0.22f - i * 0.03f), new Vector3(0.025f, 0.035f, 0.025f), chipGold, new Vector3(90f, 20f * i, 0f));
+                TableArt.Prim(PrimitiveType.Capsule, props, "Bullet", new Vector3(1.12f + i * 0.07f, 0.014f, -0.38f - i * 0.03f), new Vector3(0.025f, 0.035f, 0.025f), chipGold, new Vector3(90f, 20f * i, 0f));
 
             // 카드 더미 (딜러 오른쪽)
             var deck = new GameObject("Deck").transform;
