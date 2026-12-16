@@ -1,106 +1,109 @@
 using System.Collections.Generic;
 using SlotRogue.Core;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace SlotRogue.View
 {
     /// <summary>
-    /// 릴 하나: RectMask2D 창(20×60 아트 픽셀) 안에서 심볼 띠가 아래로 흐른다. 칸 간격 <see cref="Pitch"/>px.
+    /// 릴 하나: x축으로 도는 원통에 심볼 면 12개. 보이는 3행 = 각도 +30°(행 0, 위) / 0°(행 1) / -30°(행 2).
     ///
-    /// 띠는 무한한 가상 칸 k의 연속이다. 칸 k의 아래 y = 40 - k·Pitch - pos (+1 여백).
-    /// 정지 상태(pos = n·Pitch)에서 행 r에 보이는 칸은 k = r - n.
-    /// 스핀은 시작 시점에 정지 위치까지 미리 계산한다(감아올림 → 가속 → 등속 → OutBack 감속).
-    /// 정지 위치의 칸 3개는 시작할 때 목표 심볼로 예약해 둔다 → 멈춘 결과 = 스냅샷.
-    /// 화면에는 pos를 정수 아트 픽셀로 반올림해 그린다 (6단위 계단 → 픽셀이 흐려지지 않는다).
+    /// 스핀은 시작 시점에 정지 각도까지 미리 계산한다(가속 → 등속 → OutBack 감속, 시작 전 살짝 감아올림).
+    /// 정지했을 때 보이는 칸에 올 면은 화면 밖(뒤쪽)에 있을 때 목표 심볼로 바꿔 둔다 → 멈춘 결과 = 스냅샷.
     /// MonoBehaviour가 아니라 SlotMachineView.Update에서 Tick한다.
     /// </summary>
     sealed class SlotReel
     {
-        public const int Pitch = 20;
-        public const int Rows = 3;
-        const int Slots = 4;                 // 동시에 보일 수 있는 칸 수
-        const int Icon = ProceduralArt.PixelIconSize;
+        public const int FaceCount = 12;
+        public const float Pitch = 360f / FaceCount;
+        public const float Radius = 0.52f;
+        public const float FaceSize = 0.25f;
+        public const float BandHalfWidth = 0.19f;
+        public static readonly float[] RowAngles = { Pitch, 0f, -Pitch };
 
-        const float NominalSpeed = 760f;     // 아트 픽셀/초 (≈ 38칸/초)
-        const float WindUp = 0.07f, WindPx = 3f, Accel = 0.1f, Decel = 0.27f;
+        const float VisibleAngle = 62f;   // 이보다 바깥 면은 끈다 (프레임 뒤)
+        const float FadeStart = 47f;
+        const float NominalSpeed = 1150f; // 도/초
+        const float WindUp = 0.07f, WindAngle = 5f, Accel = 0.1f, Decel = 0.27f;
         const float OutBackSlope = 4.70158f; // Ease.OutBack'(0)
 
-        readonly Image band;
-        readonly Image[] icons = new Image[Slots];
-        readonly int[] iconSlot = new int[Slots];
-        readonly Image[] glows = new Image[Rows];
-        readonly Image[] frames = new Image[Rows];
-        readonly int x, y;
-        readonly Dictionary<int, SymbolType> strip = new Dictionary<int, SymbolType>();
+        readonly Transform spinner;
+        readonly Renderer band;
+        readonly Renderer[] faces = new Renderer[FaceCount];
+        readonly SymbolType[] faceSymbols = new SymbolType[FaceCount];
+        readonly bool[] refilled = new bool[FaceCount];
+        readonly Renderer[] frames = new Renderer[3];
+        readonly Renderer[] glows = new Renderer[3];
+        readonly SymbolType[] target = new SymbolType[3];
         readonly System.Random random;
 
         IReadOnlyList<SymbolType> pool;
-        float pos;
+        float angle;
         bool spinning;
-        float time, duration, startPos, finalPos, speed;
+        float time, duration, startAngle, finalAngle, speed;
         float blur, flash, dimNow = 1f;
 
-        /// <summary>목표 밝기 (스핀 전 0.42, 결과 표시 1). 부드럽게 따라간다.</summary>
+        /// <summary>목표 밝기 (스핀 전 0.45, 결과 표시 1). 부드럽게 따라간다.</summary>
         public float Dim = 1f;
         /// <summary>행별 밝기 배수 (정산 시 비당첨 칸을 어둡게).</summary>
         public readonly float[] RowDim = { 1f, 1f, 1f };
-        /// <summary>행별 심볼 튀어오름 (당첨 펄스, 0.16 ≈ 3px).</summary>
-        public readonly float[] RowPop = new float[Rows];
+        /// <summary>행별 심볼 확대량 (당첨 펄스).</summary>
+        public readonly float[] RowPop = new float[3];
 
         public bool IsSpinning => spinning;
+        public Transform Root { get; }
 
-        /// <param name="back">띠 배경·칸 글로우</param>
-        /// <param name="mid">마스크 + 심볼</param>
-        /// <param name="front">칸 테두리 (당첨 라인보다 위)</param>
-        /// <param name="x">창 왼쪽 아래 (아트 픽셀)</param>
-        public SlotReel(Transform back, Transform mid, Transform front, string name, int x, int y, int seed)
+        public SlotReel(Transform parent, string name, Vector3 axisLocalPos, int seed)
         {
-            this.x = x;
-            this.y = y;
             random = new System.Random(seed);
-            band = SlotArt.Block(back, name + "_Band", x, y, Pitch, Pitch * Rows, SlotArt.ReelBand);
-            for (int row = 0; row < Rows; row++)
+            Root = new GameObject(name).transform;
+            Root.SetParent(parent, false);
+            Root.localPosition = axisLocalPos;
+
+            var bandGo = new GameObject("Band", typeof(MeshFilter), typeof(MeshRenderer));
+            bandGo.transform.SetParent(Root, false);
+            bandGo.GetComponent<MeshFilter>().sharedMesh = SharedBandMesh;
+            band = bandGo.GetComponent<MeshRenderer>();
+            band.sharedMaterial = SlotArt.Band;
+            band.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            spinner = new GameObject("Spinner").transform;
+            spinner.SetParent(Root, false);
+            float r = Radius + 0.004f;
+            for (int i = 0; i < FaceCount; i++)
             {
-                glows[row] = SlotArt.Block(back, $"{name}_Glow_{row}", x, RowBottom(row), Pitch, Pitch, Color.clear);
-                glows[row].enabled = false;
+                float a = i * Pitch;
+                var pos = new Vector3(0f, Mathf.Sin(a * Mathf.Deg2Rad) * r, -Mathf.Cos(a * Mathf.Deg2Rad) * r);
+                faces[i] = SlotArt.Quad(spinner, $"Face_{i}", pos, new Vector2(FaceSize, FaceSize), SlotArt.Symbol(SymbolType.Revolver), new Vector3(a, 0f, 0f));
             }
 
-            var viewport = UIFactory.Rect(mid, name + "_Viewport");
-            viewport.anchorMin = viewport.anchorMax = viewport.pivot = Vector2.zero;
-            SlotArt.SetRect(viewport, x, y, Pitch, Pitch * Rows);
-            viewport.gameObject.AddComponent<RectMask2D>();
-            for (int i = 0; i < Slots; i++)
+            float fr = Radius + 0.03f;
+            for (int row = 0; row < 3; row++)
             {
-                icons[i] = SlotArt.Px(viewport, $"Icon_{i}", ProceduralArt.SymbolIcon(SymbolType.Revolver), 1, 0);
-                iconSlot[i] = int.MinValue;
-            }
-
-            for (int row = 0; row < Rows; row++)
-            {
-                frames[row] = SlotArt.Px(front, $"{name}_Frame_{row}", SlotArt.CellFrame, x, RowBottom(row));
-                frames[row].type = Image.Type.Sliced;
-                frames[row].enabled = false;
+                float a = RowAngles[row];
+                var pos = new Vector3(0f, Mathf.Sin(a * Mathf.Deg2Rad) * fr, -Mathf.Cos(a * Mathf.Deg2Rad) * fr);
+                glows[row] = SlotArt.Quad(Root, $"CellGlow_{row}", pos, new Vector2(0.46f, 0.4f), SlotArt.CellGlow, new Vector3(a, 0f, 0f));
+                frames[row] = SlotArt.Quad(Root, $"CellFrame_{row}", pos, new Vector2(0.34f, 0.3f), SlotArt.CellFrame, new Vector3(a, 0f, 0f));
+                glows[row].enabled = frames[row].enabled = false;
             }
         }
 
-        /// <summary>행 칸의 아래 y (부모 기준 아트 픽셀). 행 0 = 위.</summary>
-        int RowBottom(int row) => y + (Rows - 1 - row) * Pitch;
+        static Mesh bandMesh;
+        static Mesh SharedBandMesh => bandMesh != null
+            ? bandMesh
+            : bandMesh = SlotArt.BandMesh(BandHalfWidth, Radius, VisibleAngle + 4f, 28, new Color(0.9f, 0.85f, 0.76f));
 
         // ───────────── 제어 ─────────────
 
-        /// <summary>즉시 해당 심볼(위→아래)을 보이게 한다. 나머지 칸은 풀에서 무작위.</summary>
+        /// <summary>즉시 해당 심볼(위→아래)을 보이게 한다. 나머지 면은 풀에서 무작위.</summary>
         public void SetImmediate(IReadOnlyList<SymbolType> fillerPool, SymbolType top, SymbolType middle, SymbolType bottom)
         {
             pool = fillerPool;
             spinning = false;
-            pos = Mathf.Round(pos / Pitch) * Pitch;
-            strip.Clear();
-            for (int i = 0; i < Slots; i++) iconSlot[i] = int.MinValue;
-            int n = Mathf.RoundToInt(pos / Pitch);
-            strip[0 - n] = top;
-            strip[1 - n] = middle;
-            strip[2 - n] = bottom;
+            angle = Mathf.Repeat(Mathf.Round(angle / Pitch) * Pitch, 360f);
+            for (int i = 0; i < FaceCount; i++) Assign(i, RandomFiller());
+            Assign(FaceAt(RowAngles[0], angle), top);
+            Assign(FaceAt(RowAngles[1], angle), middle);
+            Assign(FaceAt(RowAngles[2], angle), bottom);
             blur = 0f;
             Apply();
         }
@@ -109,39 +112,31 @@ namespace SlotRogue.View
         public void StartSpin(IReadOnlyList<SymbolType> fillerPool, SymbolType top, SymbolType middle, SymbolType bottom, float stopTime)
         {
             pool = fillerPool;
+            target[0] = top;
+            target[1] = middle;
+            target[2] = bottom;
+            for (int i = 0; i < FaceCount; i++) refilled[i] = false;
+
             duration = Mathf.Max(stopTime, WindUp + Accel + Decel + 0.05f);
-            startPos = pos;
+            startAngle = angle;
             float s = MotionScale(duration);
-            finalPos = Mathf.Round((startPos + NominalSpeed * s) / Pitch) * Pitch;
-            speed = (finalPos - startPos) / s;
-
-            // 지금 보이는 칸만 남기고 띠를 비운 뒤 정지 위치 칸을 예약
-            int n0 = Mathf.FloorToInt(startPos / Pitch);
-            var keep = new Dictionary<int, SymbolType>();
-            for (int k = -n0 - 2; k <= -n0 + 3; k++)
-                if (strip.TryGetValue(k, out var sym)) keep[k] = sym;
-            strip.Clear();
-            foreach (var kv in keep) strip[kv.Key] = kv.Value;
-            int n = Mathf.RoundToInt(finalPos / Pitch);
-            strip[0 - n] = top;
-            strip[1 - n] = middle;
-            strip[2 - n] = bottom;
-
+            finalAngle = Mathf.Round((startAngle - NominalSpeed * s) / Pitch) * Pitch;
+            speed = (startAngle - finalAngle) / s;
             time = 0f;
             spinning = true;
         }
 
-        /// <summary>등속 기준 속도 1일 때 이동량 — Displacement의 끝값.</summary>
+        /// <summary>등속 기준 속도 1일 때 이동량(도) — Displacement의 끝값.</summary>
         static float MotionScale(float total)
         {
             float t = total - WindUp;
             return t - Accel * 0.5f - Decel + Decel / OutBackSlope;
         }
 
-        /// <summary>시작부터의 아래 방향 이동량(아트 픽셀). 음수 = 위로 감아올림.</summary>
+        /// <summary>시작부터의 아래 방향 이동량(도). 음수 = 위로 감아올림.</summary>
         float Displacement(float t)
         {
-            if (t < WindUp) return -WindPx * Mathf.Sin(Mathf.PI * t / WindUp);
+            if (t < WindUp) return -WindAngle * Mathf.Sin(Mathf.PI * t / WindUp);
             float u = t - WindUp, total = duration - WindUp;
             if (u < Accel) return speed * u * u / (2f * Accel);
             float cruiseEnd = total - Decel;
@@ -152,39 +147,36 @@ namespace SlotRogue.View
             return d1 + speed * Decel / OutBackSlope * Ease.OutBack(k);
         }
 
-        /// <summary>칸 테두리 + 글로우. scale &gt; 1이면 테두리가 정수 픽셀만큼 바깥으로 커진다.</summary>
         public void SetHighlight(int row, Color color, float level, float scale = 1f)
         {
             bool on = level > 0.01f;
             frames[row].enabled = glows[row].enabled = on;
             if (!on) return;
-            level = Mathf.Clamp01(level);
-            frames[row].color = new Color(color.r, color.g, color.b, level);
-            glows[row].color = new Color(color.r, color.g, color.b, level * 0.32f);
-            int grow = Mathf.Max(0, Mathf.RoundToInt((scale - 1f) * 10f));
-            SlotArt.SetRect(frames[row].rectTransform, x - grow, RowBottom(row) - grow, Pitch + grow * 2, Pitch + grow * 2);
+            SlotArt.Tint(frames[row], new Color(color.r, color.g, color.b, Mathf.Clamp01(level)));
+            SlotArt.Tint(glows[row], new Color(color.r, color.g, color.b, Mathf.Clamp01(level) * 0.32f));
+            frames[row].transform.localScale = new Vector3(0.34f * scale, 0.3f * scale, 1f);
         }
 
         /// <summary>매 프레임 호출. 이번 프레임에 정지했으면 true.</summary>
         public bool Tick(float dt)
         {
             bool stopped = false;
-            float prev = pos;
+            float prev = angle;
             if (spinning)
             {
                 time += dt;
                 if (time >= duration)
                 {
-                    pos = finalPos;
+                    angle = finalAngle;
                     spinning = false;
                     stopped = true;
                     flash = 1f;
-                    Prune();
                 }
-                else pos = startPos + Displacement(time);
+                else angle = startAngle - Displacement(time);
             }
-            float velocity = dt > 0f ? Mathf.Abs(pos - prev) / dt : 0f;
-            blur = spinning ? Mathf.Clamp01((velocity - 130f) / 420f) : 0f;
+            float velocity = dt > 0f ? Mathf.Abs(angle - prev) / dt : 0f;
+            blur = spinning ? Mathf.Clamp01((velocity - 200f) / 650f) : 0f;
+            if (stopped) angle = Mathf.Repeat(angle, 360f);
             flash = Mathf.MoveTowards(flash, 0f, dt * 4f);
             dimNow = Mathf.MoveTowards(dimNow, Dim, dt * 3f);
             Apply();
@@ -193,49 +185,61 @@ namespace SlotRogue.View
 
         void Apply()
         {
-            float light = Mathf.Min(1f, dimNow * (1f + 0.3f * flash));
-            band.color = new Color(SlotArt.ReelBand.r * light, SlotArt.ReelBand.g * light, SlotArt.ReelBand.b * light, 1f);
+            spinner.localRotation = Quaternion.Euler(angle, 0f, 0f);
+            float light = dimNow * (1f + 0.3f * flash);
+            SlotArt.Tint(band, new Color(light, light, light, 1f));
 
-            int p = Mathf.RoundToInt(pos);
-            int baseN = Mathf.FloorToInt(p / (float)Pitch);
-            int restN = spinning ? int.MinValue : Mathf.RoundToInt(pos / Pitch);
-            for (int k = -baseN - 1; k <= -baseN + 2; k++)
+            for (int i = 0; i < FaceCount; i++)
             {
-                int i = ((k % Slots) + Slots) % Slots;
-                var icon = icons[i];
-                if (iconSlot[i] != k)
+                float a = Mathf.DeltaAngle(0f, i * Pitch + angle);
+                float abs = Mathf.Abs(a);
+                var face = faces[i];
+                if (abs > VisibleAngle)
                 {
-                    iconSlot[i] = k;
-                    icon.sprite = ProceduralArt.SymbolIcon(SymbolAt(k));
+                    face.enabled = false;
+                    if (spinning)
+                    {
+                        int row = FinalRow(i);
+                        if (row >= 0) Assign(i, target[row]);
+                        else if (!refilled[i]) { Assign(i, RandomFiller()); refilled[i] = true; }
+                    }
+                    continue;
                 }
-                int row = restN != int.MinValue ? k + restN : -1;
-                bool visibleRow = row >= 0 && row < Rows;
-                float rowDim = visibleRow ? RowDim[row] : 1f;
-                int lift = visibleRow ? Mathf.RoundToInt(RowPop[row] * 20f) : 0;
-                float shade = light * rowDim;
-                icon.color = new Color(shade, shade, shade, Mathf.Lerp(1f, 0.45f, blur));
-                int iy = (Rows - 1) * Pitch - k * Pitch - p + (Pitch - Icon) / 2 + lift;
-                icon.rectTransform.anchoredPosition = new Vector2((Pitch - Icon) / 2 * SceneRig.PixelScale, iy * SceneRig.PixelScale);
+                refilled[i] = false;
+                face.enabled = true;
+
+                int visibleRow = spinning ? -1 : RowOf(a);
+                float rowDim = visibleRow >= 0 ? RowDim[visibleRow] : 1f;
+                float pop = visibleRow >= 0 ? RowPop[visibleRow] : 0f;
+                float fade = 1f - Mathf.Clamp01((abs - FadeStart) / (VisibleAngle - FadeStart));
+                float shade = SlotArt.Shade(a) * light * rowDim;
+                float alpha = fade * Mathf.Lerp(1f, 0.42f, blur);
+                SlotArt.Tint(face, new Color(shade, shade, shade, alpha));
+                face.transform.localScale = new Vector3(FaceSize * (1f + pop), FaceSize * (1f + pop + 0.9f * blur), 1f);
             }
         }
 
-        SymbolType SymbolAt(int k)
+        static int RowOf(float wrappedAngle)
         {
-            if (!strip.TryGetValue(k, out var s))
-            {
-                s = RandomFiller();
-                strip[k] = s;
-            }
-            return s;
+            for (int r = 0; r < 3; r++)
+                if (Mathf.Abs(wrappedAngle - RowAngles[r]) < 1f) return r;
+            return -1;
         }
 
-        /// <summary>정지 후 화면 근처가 아닌 칸 기록은 버린다.</summary>
-        void Prune()
+        int FinalRow(int face) => RowOf(Mathf.DeltaAngle(0f, face * Pitch + finalAngle));
+
+        static int FaceAt(float rowAngle, float spinAngle)
         {
-            int n = Mathf.RoundToInt(finalPos / Pitch);
-            var remove = new List<int>();
-            foreach (var k in strip.Keys) if (k < -n - 2 || k > -n + 3) remove.Add(k);
-            foreach (var k in remove) strip.Remove(k);
+            int i = Mathf.RoundToInt((rowAngle - spinAngle) / Pitch) % FaceCount;
+            return i < 0 ? i + FaceCount : i;
+        }
+
+        void Assign(int face, SymbolType s)
+        {
+            if (faceSymbols[face] == s && faces[face].sharedMaterial == SlotArt.Symbol(s) && faces[face].GetComponent<MeshFilter>().sharedMesh == SlotArt.SymbolMesh(s)) return;
+            faceSymbols[face] = s;
+            faces[face].sharedMaterial = SlotArt.Symbol(s);
+            faces[face].GetComponent<MeshFilter>().sharedMesh = SlotArt.SymbolMesh(s);
         }
 
         SymbolType RandomFiller()

@@ -8,17 +8,17 @@ using UnityEngine.UI;
 namespace SlotRogue.View
 {
     /// <summary>
-    /// 2D 픽셀 슬롯 머신(Rig.SlotArea) + 스핀/리롤/정산 컨트롤.
+    /// 3D 픽셀 슬롯 머신(Rig.SlotAnchor) + 스핀/리롤/정산 컨트롤.
     /// - Spun/Rerolled: 3릴 동시 가속 → 왼쪽부터 정지(OutBack 바운스). 결과는 이벤트 시점 그리드 스냅샷.
     ///   릴이 멈추면 바로 당첨 칸 테두리 + 라인 + 행 램프로 표시하고, 받을 카드를 <see cref="SlotRewardPreview"/>에 띄운다.
     /// - Collected: 같은 하이라이트를 팝 연출로 확정, 꽝이면 "꽝". 하이라이트는 다음 턴까지 유지.
     /// - JackpotGaugeChanged / Jackpot: 표지판 게이지 램프, 체이스 전구 + 금색 번쩍임.
-    /// - 단축키: Space(스핀 전 = 스핀, 후 = 정산), R(리롤). 레버 클릭 = 스핀.
-    /// 카드 배출구는 Rig.SlotCardExit을 배출구 슬롯 위치로 옮겨 둔다 (손패가 매번 읽는다).
+    /// - 단축키: Space(스핀 전 = 스핀, 후 = 정산), R(리롤). 레버 클릭(Rig.ScreenRay) = 스핀.
+    ///   입력은 전투 중(RunPhase.Battle)에만 받는다. 전투 사이(1인칭 이동)에는 반응하지 않는다.
+    /// 카드 배출구: Rig.SlotCardExit을 배출구 Transform에 Follow로 붙여 둔다 (손패가 매번 읽는다).
     /// </summary>
     public sealed class SlotMachineView : GameModule
     {
-
         const float PreSpinDim = 0.42f;
         static readonly float[] SpinStops = { 0.62f, 0.84f, 1.06f };
         static readonly float[] RerollStops = { 0.56f, 0.76f, 0.96f };
@@ -26,8 +26,6 @@ namespace SlotRogue.View
         static readonly Color MissRed = new Color(0.85f, 0.12f, 0.12f);
         static readonly Color LeverBallColor = new Color(0.7f, 0.04f, 0.05f);
         static readonly Color LeverBallHover = new Color(1f, 0.35f, 0.3f);
-        static readonly Vector2 WindowCenter = new Vector2(0f, 24f);  // SlotArea 중심 기준
-        static readonly Vector2 SignCenter = new Vector2(0f, 252f);
 
         SlotCabinet cabinet;
         SlotControlPanel controls;
@@ -54,7 +52,8 @@ namespace SlotRogue.View
 
         protected override void Build()
         {
-            cabinet = new SlotCabinet(Rig.SlotArea, Rig.SlotCardExit);
+            cabinet = new SlotCabinet(Rig.SlotAnchor, Rig.Camera.transform.position);
+            Rig.Follow(Rig.SlotCardExit, cabinet.CardExit);
             controls = new SlotControlPanel(Rig.SlotUiLayer,
                 () => Game.RequestSpin(),
                 () => Game.RequestReroll(),
@@ -217,7 +216,10 @@ namespace SlotRogue.View
             for (int row = 0; row < SlotMachine.Rows; row++)
             {
                 if (lineLevel[row] <= 0f) continue;
-                cabinet.SetWinLine(row, grow, WithAlpha(lineColor[row], Mathf.Clamp01(lineLevel[row] * 0.85f * boost)));
+                var line = cabinet.WinLines[row];
+                line.enabled = true;
+                line.transform.localScale = new Vector3(grow * 1.26f, 0.05f, 1f);
+                SlotArt.Tint(line, WithAlpha(lineColor[row], lineLevel[row] * boost));
             }
         }
 
@@ -260,7 +262,8 @@ namespace SlotRogue.View
                 }
                 ApplyLines(Ease.OutCubic(Mathf.Clamp01(t / 0.25f)), 1f + 0.6f * pop);
                 if (anyThree)
-                    cabinet.WindowFlash.color = WithAlpha(Theme.Gold, Quantize(0.45f * (1f - t)));
+                    SlotArt.Tint(cabinet.WindowFlash, WithAlpha(Theme.Gold, Quantize(0.45f * (1f - t))));
+                cabinet.WindowLight.intensity = 0.5f + 1.6f * pop;
             }, Ease.Linear);
 
             cabinet.WindowFlash.enabled = false;
@@ -273,7 +276,7 @@ namespace SlotRogue.View
         IEnumerator MissRoutine()
         {
             foreach (var r in cabinet.Reels) r.Dim = 0.5f;
-            var text = FxText("꽝", 108, MissRed, WindowCenter);
+            var text = FxText("꽝", 108, MissRed, SlotCabinet.WindowCenterLocal);
             var rt = text.rectTransform;
             var basePos = rt.anchoredPosition;
             fxBusy = true;
@@ -312,8 +315,7 @@ namespace SlotRogue.View
         {
             overrideLamps = true;
             cabinet.WindowFlash.enabled = true;
-            cabinet.SignFlash.enabled = true;
-            var text = FxText("JACKPOT!", 96, Theme.Gold, SignCenter);
+            var text = FxText("JACKPOT!", 96, Theme.Gold, SlotCabinet.SignCenterLocal);
             var rt = text.rectTransform;
             yield return Tween.Run(0.8f, t =>
             {
@@ -327,15 +329,21 @@ namespace SlotRogue.View
                 for (int side = 0; side < 2; side++)
                     cabinet.RowLamps[row, side].Set(((row + side) % 2 == 0) == odd ? 1f : 0.2f, Theme.Gold);
                 float flash = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 3f)) * (1f - t * 0.6f);
-                cabinet.WindowFlash.color = WithAlpha(Theme.Gold, Quantize(0.5f * flash));
-                cabinet.SignFlash.color = WithAlpha(new Color(1f, 0.9f, 0.6f), Quantize(0.55f * flash));
+                SlotArt.Tint(cabinet.WindowFlash, WithAlpha(Theme.Gold, Quantize(0.5f * flash)));
+                SlotArt.Tint(cabinet.SignFace, new Color(1f + flash, 1f + flash * 0.8f, 1f + flash * 0.3f, 1f));
+                cabinet.SignLight.intensity = 0.9f + 2.5f * flash;
+                cabinet.WindowLight.color = Color.Lerp(new Color(1f, 0.78f, 0.5f), Theme.Gold, flash);
+                cabinet.WindowLight.intensity = 0.5f + 2f * flash;
                 float s = t < 0.15f ? 2f : 1f; // 정수 배율만
                 rt.localScale = new Vector3(s, s, 1f);
                 text.color = WithAlpha(Color.Lerp(Color.white, Theme.Gold, Mathf.Clamp01(t * 3f)), t < 0.75f ? 1f : 1f - (t - 0.75f) / 0.25f);
             }, Ease.Linear);
             RemoveFx(text.gameObject);
             cabinet.WindowFlash.enabled = false;
-            cabinet.SignFlash.enabled = false;
+            SlotArt.Tint(cabinet.SignFace, Color.white);
+            cabinet.SignLight.intensity = 0.9f;
+            cabinet.WindowLight.color = new Color(1f, 0.78f, 0.5f);
+            cabinet.WindowLight.intensity = 0.5f;
             overrideLamps = false;
             gaugeShown = gaugeAfter;
             ApplyGauge(gaugeShown, 1f);
@@ -350,7 +358,7 @@ namespace SlotRogue.View
             {
                 rowLampLevel[row] = 0f;
                 lineLevel[row] = 0f;
-                cabinet.SetWinLine(row, 0f, Color.clear);
+                cabinet.WinLines[row].enabled = false;
                 for (int reel = 0; reel < SlotMachine.Reels; reel++)
                 {
                     cellLit[row, reel] = false;
@@ -380,8 +388,8 @@ namespace SlotRogue.View
 
         // ───────────── 글자 연출 (FxLayer, 잠깐 쓰고 지움) ─────────────
 
-        /// <summary>slotLocal = SlotArea 중심 기준 캔버스 좌표.</summary>
-        Text FxText(string content, int size, Color color, Vector2 slotLocal)
+        /// <summary>slotLocal = SlotAnchor 로컬 좌표 (화면 위치는 Rig.WorldToLayer).</summary>
+        Text FxText(string content, int size, Color color, Vector3 slotLocal)
         {
             var text = UIFactory.Text(Rig.FxLayer, "SlotFx_" + content, content, size, color);
             text.fontStyle = FontStyle.Bold;
@@ -391,7 +399,7 @@ namespace SlotRogue.View
             outline.effectDistance = new Vector2(6f, -6f);
             var rt = text.rectTransform;
             rt.sizeDelta = new Vector2(804f, 162f);
-            rt.anchoredPosition = Rig.ToLayer(Rig.SlotArea, slotLocal, Rig.FxLayer);
+            rt.anchoredPosition = Rig.WorldToLayer(Rig.SlotAnchor.TransformPoint(slotLocal), Rig.FxLayer);
             fxObjects.Add(text.gameObject);
             return text;
         }
@@ -424,13 +432,14 @@ namespace SlotRogue.View
             if (leverAngle < -55f) { leverAngle = -55f; leverVelocity = 0f; }
             leverVelocity += (-leverAngle * 90f - leverVelocity * 11f) * dt;
             if (Mathf.Abs(leverAngle) < 0.05f && Mathf.Abs(leverVelocity) < 0.5f) { leverAngle = 0f; leverVelocity = 0f; }
-            cabinet.SetLever(Mathf.Clamp(-leverAngle / 55f, -0.15f, 1f));
+            cabinet.LeverPivot.localRotation = Quaternion.Euler(leverAngle, 0f, 0f);
         }
 
         bool LeverUnderMouse()
         {
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return false;
-            return RectTransformUtility.RectangleContainsScreenPoint(cabinet.LeverHit, Input.mousePosition, null);
+            var ray = Rig.ScreenRay(Input.mousePosition); // RenderTexture 카메라라 ScreenPointToRay는 안 맞는다
+            return Physics.Raycast(ray, out var hit, 30f) && hit.collider == cabinet.LeverCollider;
         }
 
         // ───────────── 매 프레임 ─────────────
@@ -460,7 +469,7 @@ namespace SlotRogue.View
             }
             leverHover = canSpin && LeverUnderMouse();
             if (leverHover && Input.GetMouseButtonDown(0)) Game.RequestSpin();
-            cabinet.LeverBall.color = leverHover ? LeverBallHover : LeverBallColor;
+            SlotArt.Tint(cabinet.LeverBall, leverHover ? LeverBallHover : LeverBallColor);
 
             // 장식: 체이스 전구, 배출구 글로우, 하이라이트 맥동
             chaseSpeed = Mathf.MoveTowards(chaseSpeed, reelsBusy ? 22f : (canSpin ? 9f : 4f), dt * 40f);
@@ -469,9 +478,9 @@ namespace SlotRogue.View
 
             dispenserGlow = Mathf.MoveTowards(dispenserGlow, 0f, dt * 1.1f);
             float dg = Mathf.Max(0.12f, dispenserGlow);
-            cabinet.DispenserGlow.color = new Color(1f, 0.75f, 0.4f, Quantize(dg));
+            SlotArt.Tint(cabinet.DispenserGlow, new Color(1f, 0.75f, 0.4f, Quantize(dg)));
             cabinet.DispenserHalo.enabled = dg > 0.15f;
-            cabinet.DispenserHalo.color = new Color(1f, 0.7f, 0.3f, Quantize(dg * 0.35f));
+            SlotArt.Tint(cabinet.DispenserHalo, new Color(1f, 0.7f, 0.3f, Quantize(dg * 0.8f)));
 
             if (!overrideLamps && !fxBusy) UpdatePersistentHighlights(Time.time);
 
@@ -507,7 +516,7 @@ namespace SlotRogue.View
             {
                 for (int reel = 0; reel < SlotMachine.Reels; reel++)
                     if (cellLit[row, reel]) cabinet.Reels[reel].SetHighlight(row, cellColor[row, reel], pulse);
-                if (lineLevel[row] > 0f) cabinet.WinLines[row].color = WithAlpha(lineColor[row], lineLevel[row] * 0.85f * pulse);
+                if (lineLevel[row] > 0f) SlotArt.Tint(cabinet.WinLines[row], WithAlpha(lineColor[row], lineLevel[row] * pulse));
             }
             ApplyRowLamps(0.75f + 0.25f * pulse);
         }

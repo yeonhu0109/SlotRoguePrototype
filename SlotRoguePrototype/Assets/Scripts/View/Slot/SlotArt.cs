@@ -1,269 +1,300 @@
 using System;
 using System.Collections.Generic;
+using SlotRogue.Core;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace SlotRogue.View
 {
     /// <summary>
-    /// 슬롯 머신 전용 픽셀 그림 + 배치 헬퍼. 좌표는 전부 아트 픽셀(1 = 캔버스 6단위), 부모 왼쪽 아래 기준.
-    /// 버건디 몸체 + 놋쇠 장식, 어두운 지하 카지노 톤.
+    /// 슬롯 머신 전용 머티리얼·텍스처·메쉬 캐시와 오브젝트 생성 헬퍼.
+    /// 모든 머티리얼은 한 번만 만들고 재사용한다. 렌더러별 색/알파는 MaterialPropertyBlock(Tint)으로 바꾼다.
+    /// 투명 오브젝트 그리는 순서는 renderQueue로 고정 (릴 띠 → 심볼 → 라인 → 셀 하이라이트 → 유리).
     /// </summary>
     static class SlotArt
     {
-        const int P = SceneRig.PixelScale;
+        public const int QueueBand = 2990;
+        public const int QueueLine = 3008;
+        public const int QueueCellGlow = 3011;
+        public const int QueueCellFrame = 3012;
+        public const int QueueGlass = 3020;
+        public const int QueueFlash = 3025;
 
-        // ── 팔레트 ──
-        public static readonly Color Outline = new Color(0.05f, 0.03f, 0.04f);
-        public static readonly Color Body = new Color(0.42f, 0.06f, 0.09f);
-        public static readonly Color BodyHi = new Color(0.6f, 0.13f, 0.15f);
-        public static readonly Color BodyDark = new Color(0.22f, 0.03f, 0.05f);
-        public static readonly Color BodyDeep = new Color(0.13f, 0.02f, 0.035f);
-        public static readonly Color Brass = new Color(0.85f, 0.65f, 0.28f);
-        public static readonly Color BrassHi = new Color(1f, 0.87f, 0.52f);
-        public static readonly Color BrassDark = new Color(0.5f, 0.33f, 0.12f);
-        public static readonly Color Interior = new Color(0.03f, 0.02f, 0.025f);
-        public static readonly Color ReelBand = new Color(0.9f, 0.85f, 0.76f);
-        public static readonly Color SignText = new Color(1f, 0.78f, 0.3f);
+        static readonly int ColorId = Shader.PropertyToID("_Color");
+        static readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+        static readonly Dictionary<SymbolType, Material> symbolMaterials = new Dictionary<SymbolType, Material>();
+        static readonly Dictionary<SymbolType, Mesh> symbolMeshes = new Dictionary<SymbolType, Mesh>();
 
-        static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
+        // ───────────── 머티리얼 ─────────────
 
-        static Sprite Cached(string key, Func<Sprite> make)
+        public static void Tint(Renderer r, Color c)
         {
-            if (cache.TryGetValue(key, out var s) && s != null) return s;
-            s = make();
-            cache[key] = s;
-            return s;
+            block.Clear();
+            block.SetColor(ColorId, c);
+            r.SetPropertyBlock(block);
         }
 
-        // ───────────── 배치 ─────────────
-
-        /// <summary>부모 왼쪽 아래 기준 (x, y) 아트 픽셀에 스프라이트를 원래 크기로.</summary>
-        public static Image Px(Transform parent, string name, Sprite sprite, int x, int y, Color? color = null)
+        /// <summary>
+        /// 심볼 면 머티리얼: 픽셀 아이콘(<see cref="ProceduralArt.SymbolIcon"/>)의 텍스처, Point 필터.
+        /// 아이콘이 아틀라스 일부일 수 있어 UV는 <see cref="SymbolMesh"/>로 맞춘다 (Sprites/Default는 _MainTex_ST를 안 씀).
+        /// </summary>
+        public static Material Symbol(SymbolType s)
         {
-            var img = UIFactory.PixelImage(parent, name, sprite, 1, color);
-            var rt = img.rectTransform;
-            rt.anchorMin = rt.anchorMax = Vector2.zero;
-            rt.pivot = Vector2.zero;
-            rt.anchoredPosition = new Vector2(x * P, y * P);
-            return img;
+            if (symbolMaterials.TryGetValue(s, out var m) && m != null) return m;
+            var tex = ProceduralArt.SymbolIcon(s).texture;
+            tex.filterMode = FilterMode.Point;
+            m = Materials.Unlit(Color.white, tex);
+            m.name = "SlotSymbol_" + s;
+            symbolMaterials[s] = m;
+            return m;
         }
 
-        /// <summary>(x, y, w, h) 아트 픽셀 단색 사각형.</summary>
-        public static Image Block(Transform parent, string name, int x, int y, int w, int h, Color color)
+        /// <summary>심볼 아이콘의 textureRect를 UV로 쓰는 단위 쿼드 (Unity 기본 Quad와 같은 모양).</summary>
+        public static Mesh SymbolMesh(SymbolType s)
         {
-            var img = Px(parent, name, Pixel, x, y, color);
-            SetRect(img.rectTransform, x, y, w, h);
-            return img;
-        }
-
-        public static void SetRect(RectTransform rt, int x, int y, int w, int h)
-        {
-            rt.anchoredPosition = new Vector2(x * P, y * P);
-            rt.sizeDelta = new Vector2(w * P, h * P);
-        }
-
-        /// <summary>부모를 꽉 채우는 빈 컨테이너 (그리기 순서용 레이어).</summary>
-        public static RectTransform Layer(Transform parent, string name) => UIFactory.Stretch(UIFactory.Rect(parent, name));
-
-        // ───────────── 스프라이트 ─────────────
-
-        public static Sprite Pixel => Cached("px", () =>
-        {
-            var c = new PixelCanvas(1, 1);
-            c.Set(0, 0, Color.white);
-            return c.ToSprite("SlotPixel");
-        });
-
-        /// <summary>3×3 전구 (모서리 없는 + 모양 + 가운데 반사점은 틴트 후 밝게 보이도록 흰색).</summary>
-        public static Sprite Bulb => Cached("bulb", () =>
-        {
-            var c = new PixelCanvas(3, 3);
-            var body = new Color(0.82f, 0.82f, 0.82f);
-            c.Rect(1, 0, 1, 3, body);
-            c.Rect(0, 1, 3, 1, body);
-            c.Set(1, 1, Color.white);
-            return c.ToSprite("SlotBulb");
-        });
-
-        /// <summary>9×9 전구 헤일로. 알파 단계 + 디더.</summary>
-        public static Sprite Halo => Cached("halo", () =>
-        {
-            const int n = 9;
-            var c = new PixelCanvas(n, n);
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            if (symbolMeshes.TryGetValue(s, out var mesh) && mesh != null) return mesh;
+            var sprite = ProceduralArt.SymbolIcon(s);
+            var r = sprite.textureRect;
+            float w = sprite.texture.width, h = sprite.texture.height;
+            float u0 = r.xMin / w, u1 = r.xMax / w, v0 = r.yMin / h, v1 = r.yMax / h;
+            mesh = new Mesh
             {
-                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
-                float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                float level = Mathf.Floor(a * 3f + PixelCanvas.Bayer(x, y)) / 3f;
-                if (level > 0f) c.Set(x, y, new Color(1f, 1f, 1f, Mathf.Min(level, 1f) * 0.8f));
+                name = "SlotSymbolQuad_" + s,
+                vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) },
+                uv = new[] { new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u0, v1), new Vector2(u1, v1) },
+                triangles = new[] { 0, 3, 1, 3, 0, 2 },
+            };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            symbolMeshes[s] = mesh;
+            return mesh;
+        }
+
+        public static Material Lit(string key, Color color, float metallic, float smoothness) =>
+            Cached("lit_" + key, () => Materials.Lit(color, metallic, smoothness));
+
+        /// <summary>픽셀 텍스처 조명 머티리얼 (캐비닛 표면). tiling = 텍스처 반복 횟수.</summary>
+        public static Material Pixel(string key, Func<Texture2D> texture, Vector2 tiling, float smoothness = 0.15f, float metallic = 0f) =>
+            Cached("px_" + key, () => Materials.PixelLit(texture(), Color.white, tiling, smoothness, metallic));
+
+        /// <summary>흰색 Unlit (Tint/정점색으로 색을 입힌다).</summary>
+        public static Material Unlit => Cached("unlit", () => Materials.Unlit(Color.white));
+        public static Material Band => Cached("band", () => Queue(Materials.Unlit(Color.white), QueueBand));
+        public static Material Line => Cached("line", () => Queue(Materials.Unlit(Color.white, LineTexture()), QueueLine));
+        public static Material LampGlow => Cached("lampGlow", () => Materials.Unlit(Color.white, ProceduralArt.SoftGlow.texture));
+        public static Material CellGlow => Cached("cellGlow", () => Queue(Materials.Unlit(Color.white, ProceduralArt.SoftGlow.texture), QueueCellGlow));
+        public static Material CellFrame => Cached("cellFrame", () => Queue(Materials.Unlit(Color.white, FrameTexture()), QueueCellFrame));
+        public static Material Glass => Cached("glass", () => Queue(Materials.Unlit(Color.white, GlassTexture()), QueueGlass));
+        public static Material Flash => Cached("flash", () => Queue(Materials.Unlit(Color.white, ProceduralArt.SoftGlow.texture), QueueFlash));
+        public static Material Sign => Cached("sign", () => Materials.Unlit(Color.white, SignTexture()));
+
+        static Material Queue(Material m, int queue)
+        {
+            m.renderQueue = queue;
+            return m;
+        }
+
+        static Material Cached(string key, Func<Material> make)
+        {
+            if (materials.TryGetValue(key, out var m) && m != null) return m;
+            m = make();
+            m.name = "Slot_" + key;
+            materials[key] = m;
+            return m;
+        }
+
+        // ───────────── 오브젝트 ─────────────
+
+        public static GameObject Prim(PrimitiveType type, Transform parent, string name, Vector3 pos, Vector3 scale,
+            Material material, Vector3 euler = default, bool keepCollider = false)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            if (!keepCollider) UnityEngine.Object.Destroy(go.GetComponent<Collider>());
+            var t = go.transform;
+            t.SetParent(parent, false);
+            t.localPosition = pos;
+            t.localRotation = Quaternion.Euler(euler);
+            t.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = material;
+            return go;
+        }
+
+        public static Renderer Box(Transform parent, string name, Vector3 pos, Vector3 size, Material material, Vector3 euler = default) =>
+            Prim(PrimitiveType.Cube, parent, name, pos, size, material, euler).GetComponent<Renderer>();
+
+        /// <summary>Unlit 쿼드 (앞면 = -z, 카메라 쪽). 그림자 없음.</summary>
+        public static Renderer Quad(Transform parent, string name, Vector3 pos, Vector2 size, Material material, Vector3 euler = default)
+        {
+            var r = Prim(PrimitiveType.Quad, parent, name, pos, new Vector3(size.x, size.y, 1f), material, euler).GetComponent<Renderer>();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return r;
+        }
+
+        /// <summary>카메라를 정면으로 바라보는 쿼드 (발광 헤일로). 표면에 잘리지 않도록 카메라 쪽으로 pull만큼 당긴다.</summary>
+        public static Renderer Billboard(Transform parent, string name, Vector3 localPos, float size, Material material, Vector3 cameraPos, float pull)
+        {
+            var r = Quad(parent, name, localPos, new Vector2(size, size), material);
+            var t = r.transform;
+            Vector3 toCam = (cameraPos - t.position).normalized;
+            t.position += toCam * pull;
+            t.rotation = Quaternion.LookRotation(-toCam, Vector3.up);
+            return r;
+        }
+
+        // ───────────── 메쉬 ─────────────
+
+        /// <summary>릴 띠: 축이 x인 원통의 앞쪽 호(±maxAngle). 정점색으로 가장자리를 어둡게(원통 음영).</summary>
+        public static Mesh BandMesh(float halfWidth, float radius, float maxAngle, int segments, Color color)
+        {
+            var verts = new Vector3[(segments + 1) * 2];
+            var colors = new Color[verts.Length];
+            var uvs = new Vector2[verts.Length];
+            var tris = new int[segments * 6];
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = Mathf.Lerp(-maxAngle, maxAngle, i / (float)segments) * Mathf.Deg2Rad;
+                float y = Mathf.Sin(a) * radius, z = -Mathf.Cos(a) * radius;
+                float shade = Shade(a * Mathf.Rad2Deg);
+                var c = new Color(color.r * shade, color.g * shade, color.b * shade, 1f);
+                verts[i * 2] = new Vector3(-halfWidth, y, z);
+                verts[i * 2 + 1] = new Vector3(halfWidth, y, z);
+                colors[i * 2] = colors[i * 2 + 1] = c;
+                uvs[i * 2] = new Vector2(0f, i / (float)segments);
+                uvs[i * 2 + 1] = new Vector2(1f, i / (float)segments);
             }
-            return c.ToSprite("SlotHalo");
-        });
+            for (int i = 0; i < segments; i++)
+            {
+                int a = i * 2;
+                tris[i * 6 + 0] = a; tris[i * 6 + 1] = a + 2; tris[i * 6 + 2] = a + 1;
+                tris[i * 6 + 3] = a + 1; tris[i * 6 + 4] = a + 2; tris[i * 6 + 5] = a + 3;
+            }
+            var mesh = new Mesh { name = "SlotReelBand", vertices = verts, colors = colors, uv = uvs, triangles = tris };
+            mesh.RecalculateBounds();
+            return mesh;
+        }
 
-        /// <summary>칸 하이라이트 테두리 (9-slice, 바깥 1px 진하게 + 안쪽 1px 반투명).</summary>
-        public static Sprite CellFrame => Cached("cellFrame", () =>
+        /// <summary>원통 각도(도)에 따른 밝기: 정면 1, 가장자리로 갈수록 어둡게.</summary>
+        public static float Shade(float angleDeg)
         {
-            var c = new PixelCanvas(6, 6);
-            c.Frame(1, 1, 4, 4, new Color(1f, 1f, 1f, 0.45f));
-            c.Frame(0, 0, 6, 6, Color.white);
-            c.Set(0, 0, Color.clear); c.Set(5, 0, Color.clear); c.Set(0, 5, Color.clear); c.Set(5, 5, Color.clear);
-            return c.ToSprite("SlotCellFrame", new Vector4(2, 2, 2, 2));
-        });
+            float c = Mathf.Max(0f, Mathf.Cos(angleDeg * Mathf.Deg2Rad));
+            return 0.18f + 0.82f * Mathf.Pow(c, 1.6f);
+        }
 
-        /// <summary>레버 손잡이 공 (7×7, 흰색 → 틴트).</summary>
-        public static Sprite Knob => Cached("knob", () =>
-        {
-            var c = new PixelCanvas(7, 7);
-            c.Disc(3.5f, 3.5f, 3.5f, new Color(0.62f, 0.62f, 0.62f));
-            c.Disc(3.2f, 3.8f, 2.6f, new Color(0.85f, 0.85f, 0.85f));
-            c.Set(2, 4, Color.white); c.Set(2, 5, Color.white); c.Set(3, 5, Color.white);
-            c.Outline(Outline);
-            return c.ToSprite("SlotKnob");
-        });
+        // ───────────── 텍스처 (저해상도 픽셀, Point 필터) ─────────────
 
-        /// <summary>레버 축 허브 (5×5 놋쇠).</summary>
-        public static Sprite Hub => Cached("hub", () =>
+        /// <summary>캐비닛 판넬: 바탕 + 디더 음영 + 1픽셀 이음매(어두운 테두리, 밝은 윗변).</summary>
+        public static Texture2D PanelTexture(string name, Color baseColor, Color dark, Color light)
         {
-            var c = new PixelCanvas(5, 5);
-            c.Disc(2.5f, 2.5f, 2.5f, BrassDark);
-            c.Disc(2.5f, 2.5f, 1.6f, Brass);
-            c.Set(2, 3, BrassHi);
-            return c.ToSprite("SlotHub");
-        });
+            var c = new PixelCanvas(16, 16);
+            c.Clear(baseColor);
+            c.DitherGradientV(0, 0, 16, 16, dark, 0.55f, 0.05f);
+            c.Frame(0, 0, 16, 16, dark);
+            c.HLine(1, 14, 14, light);
+            return c.ToTexture(name);
+        }
 
-        /// <summary>릴 창 위 유리 그늘: 위·아래 가장자리를 디더로 어둡게 (원통 느낌).</summary>
-        public static Sprite WindowShade => Cached("shade", () =>
+        /// <summary>놋쇠: 위 밝은 줄, 아래 어두운 줄, 가운데 디더 반짝임.</summary>
+        public static Texture2D BrassTexture()
         {
-            const int w = SlotCabinet.WindowW, h = SlotCabinet.WindowH;
+            var c = new PixelCanvas(8, 8);
+            c.Clear(Theme.Brass);
+            c.HLine(0, 7, 7, new Color(1f, 0.92f, 0.6f));
+            c.HLine(0, 7, 6, new Color(0.95f, 0.78f, 0.4f));
+            c.Dither(0, 1, 8, 5, new Color(0.62f, 0.44f, 0.16f), 0.25f);
+            c.HLine(0, 7, 0, new Color(0.4f, 0.26f, 0.08f));
+            return c.ToTexture("SlotBrass");
+        }
+
+        /// <summary>셀 하이라이트 테두리: 1픽셀 흰 테 + 안쪽 반투명 테.</summary>
+        static Texture2D FrameTexture()
+        {
+            var c = new PixelCanvas(22, 20);
+            c.Frame(0, 0, 22, 20, Color.white);
+            c.Frame(1, 1, 20, 18, new Color(1f, 1f, 1f, 0.45f));
+            c.Set(0, 0, Color.clear); c.Set(21, 0, Color.clear); c.Set(0, 19, Color.clear); c.Set(21, 19, Color.clear);
+            return c.ToTexture("SlotCellFrame");
+        }
+
+        /// <summary>당첨 라인: 가운데가 밝은 가로 줄 (끝은 계단식으로 흐려짐).</summary>
+        static Texture2D LineTexture()
+        {
+            var c = new PixelCanvas(48, 5);
+            float[] rows = { 0.2f, 0.6f, 1f, 0.6f, 0.2f };
+            for (int y = 0; y < 5; y++)
+            for (int x = 0; x < 48; x++)
+            {
+                int edge = Mathf.Min(x, 47 - x);
+                float e = edge >= 3 ? 1f : (edge + 1) / 4f;
+                c.Set(x, y, new Color(1f, 1f, 1f, rows[y] * e));
+            }
+            return c.ToTexture("SlotLine");
+        }
+
+        /// <summary>유리 반사: 아주 옅은 바탕 + 사선 1픽셀 하이라이트.</summary>
+        static Texture2D GlassTexture()
+        {
+            var c = new PixelCanvas(48, 30);
+            c.Clear(new Color(0.6f, 0.75f, 0.9f, 0.03f));
+            for (int y = 0; y < 30; y++)
+            {
+                c.Set(30 - y + 8, y, new Color(1f, 1f, 1f, 0.09f));
+                c.Set(31 - y + 8, y, new Color(1f, 1f, 1f, 0.09f));
+                c.Set(44 - y + 8, y, new Color(1f, 1f, 1f, 0.06f));
+            }
+            return c.ToTexture("SlotGlass");
+        }
+
+        /// <summary>상단 표지판: 버건디 판 + 놋쇠 테두리 + 금색 5×7 픽셀 글자 "JACKPOT".</summary>
+        static Texture2D SignTexture()
+        {
+            const int w = 56, h = 13;
             var c = new PixelCanvas(w, h);
-            var dark = new Color(0f, 0f, 0f, 0.55f);
-            c.DitherGradientV(0, h - 8, w, 8, dark, 0f, 0.9f);
-            c.DitherGradientV(0, 0, w, 8, dark, 0.9f, 0f);
-            c.HLine(0, w - 1, h - 1, new Color(0f, 0f, 0f, 0.8f));
-            // 유리 반사 사선
-            var glint = new Color(1f, 1f, 1f, 0.08f);
-            for (int i = 0; i < 10; i++) { c.Set(4 + i, h - 4 - i, glint); c.Set(5 + i, h - 4 - i, glint); }
-            return c.ToSprite("SlotWindowShade");
-        });
+            c.Clear(new Color(0.12f, 0.015f, 0.03f));
+            c.DitherGradientV(0, 0, w, h, new Color(0.26f, 0.04f, 0.06f), 0f, 0.6f);
+            c.Frame(0, 0, w, h, new Color(0.85f, 0.62f, 0.26f));
+            c.Frame(1, 1, w - 2, h - 2, new Color(0.35f, 0.2f, 0.06f));
 
-        // ───────────── 캐비닛 본체 ─────────────
-
-        /// <summary>정적인 캐비닛 그림 전체 (몸체·창 틀·표지판·배출구·레버 받침). 크기 = SlotCabinet.Width × Height.</summary>
-        public static Sprite Cabinet => Cached("cabinet", () =>
-        {
-            var c = new PixelCanvas(SlotCabinet.Width, SlotCabinet.Height);
-            const int bodyW = SlotCabinet.BodyW;
-
-            // 받침대
-            c.Rect(1, 0, bodyW - 2, 3, BodyDeep);
-            c.HLine(1, bodyW - 2, 2, BodyDark);
-
-            // 몸체: 왼쪽 밝게, 오른쪽 어둡게, 아래로 갈수록 디더 그늘
-            c.Rect(0, 3, bodyW, 81, Body);
-            c.Rect(1, 3, 2, 81, BodyHi);
-            c.Rect(bodyW - 3, 3, 2, 81, BodyDark);
-            c.DitherGradientV(0, 3, bodyW, 18, BodyDeep, 0.55f, 0f);
-            c.VLine(0, 3, 83, BrassDark);
-            c.VLine(bodyW - 1, 3, 83, BrassDark);
-
-            // 콘솔 패널 + 놋쇠 띠
-            c.Rect(4, 4, bodyW - 8, 14, BodyDark);
-            c.Frame(3, 3, bodyW - 6, 16, BrassDark);
-            c.HLine(0, bodyW - 1, 19, Brass);
-            c.HLine(0, bodyW - 1, 20, BrassHi);
-
-            // 카드 배출구: 놋쇠 판 + 검은 슬롯 + 아랫입술
-            c.Rect(24, 6, 32, 10, BrassDark);
-            c.Rect(25, 7, 30, 8, Brass);
-            c.HLine(25, 54, 14, BrassHi);
-            c.Rect(27, 9, 26, 3, Interior);
-            c.HLine(27, 52, 12, BrassDark);
-            c.HLine(26, 53, 8, BrassHi);
-            c.HLine(24, 55, 6, Outline);
-            // 콘솔 리벳
-            foreach (int x in new[] { 7, 17, 62, 72 }) { c.Set(x, 11, BrassHi); c.Set(x, 10, BrassDark); }
-
-            // 릴 창: 놋쇠 테 → 검은 테 → 안쪽
-            int wx = SlotCabinet.WindowX, wy = SlotCabinet.WindowY, ww = SlotCabinet.WindowW, wh = SlotCabinet.WindowH;
-            c.Rect(wx - 2, wy - 2, ww + 4, wh + 4, Brass);
-            c.HLine(wx - 2, wx + ww + 1, wy + wh + 1, BrassHi);
-            c.VLine(wx - 2, wy - 2, wy + wh + 1, BrassHi);
-            c.HLine(wx - 2, wx + ww + 1, wy - 2, BrassDark);
-            c.VLine(wx + ww + 1, wy - 2, wy + wh + 1, BrassDark);
-            c.Rect(wx - 1, wy - 1, ww + 2, wh + 2, Outline);
-            c.Rect(wx, wy, ww, wh, Interior);
-            // 릴 사이 칸막이 (놋쇠 선)
-            for (int i = 1; i < 3; i++)
+            const string text = "JACKPOT";
+            int x0 = (w - (text.Length * 6 - 1)) / 2, y0 = 3;
+            var shadow = new Color(0.05f, 0.005f, 0.005f);
+            var top = new Color(1f, 0.93f, 0.6f);
+            var bottom = new Color(0.95f, 0.52f, 0.12f);
+            for (int i = 0; i < text.Length; i++)
             {
-                int dx = wx + i * SlotCabinet.ReelPitch - 2;
-                c.VLine(dx, wy, wy + wh - 1, BrassDark);
-                c.VLine(dx + 1, wy, wy + wh - 1, Outline);
-            }
-
-            // 행 램프 소켓
-            for (int row = 0; row < 3; row++)
-            {
-                int y = SlotCabinet.RowLampY(row);
-                foreach (int x in new[] { SlotCabinet.RowLampLeftX, SlotCabinet.RowLampRightX })
+                var rows = Glyphs[text[i]];
+                for (int gy = 0; gy < 7; gy++)
+                for (int gx = 0; gx < 5; gx++)
                 {
-                    c.Rect(x - 1, y - 1, 5, 5, BrassDark);
-                    c.Rect(x, y, 3, 3, Outline);
+                    if (rows[gy][gx] != '#') continue;
+                    int px = x0 + i * 6 + gx, py = y0 + 6 - gy;
+                    c.Set(px + 1, py - 1, shadow);
                 }
             }
-
-            // 표지판
-            c.Rect(1, 84, bodyW - 2, 12, Outline);
-            c.Rect(2, 85, bodyW - 4, 10, BodyDeep);
-            c.Frame(1, 84, bodyW - 2, 12, Brass);
-            c.HLine(2, bodyW - 3, 95, BrassHi);
-            DrawText(c, "JACKPOT", 27, 86, SignText, BrassDark);
-            // 체이스 전구·게이지 소켓
-            for (int i = 0; i < SlotCabinet.ChaseCount; i++) c.Rect(SlotCabinet.ChaseX(i), SlotCabinet.ChaseY, 3, 3, Outline);
-            foreach (int x in SlotCabinet.GaugeX)
+            for (int i = 0; i < text.Length; i++)
             {
-                c.Rect(x - 1, SlotCabinet.GaugeY - 1, 5, 5, BrassDark);
-                c.Rect(x, SlotCabinet.GaugeY, 3, 3, Outline);
+                var rows = Glyphs[text[i]];
+                for (int gy = 0; gy < 7; gy++)
+                for (int gx = 0; gx < 5; gx++)
+                {
+                    if (rows[gy][gx] != '#') continue;
+                    c.Set(x0 + i * 6 + gx, y0 + 6 - gy, Color.Lerp(top, bottom, gy / 6f));
+                }
             }
+            return c.ToTexture("SlotSign");
+        }
 
-            // 레버 받침 (몸체 오른쪽)
-            int px = SlotCabinet.LeverPivotX, py = SlotCabinet.LeverPivotY;
-            c.Rect(bodyW, py - 7, 3, 15, Outline);
-            c.Rect(bodyW, py - 6, 2, 13, BodyDark);
-            c.VLine(bodyW, py - 6, py + 6, BrassDark);
-            c.Rect(bodyW + 2, py - 1, px - bodyW - 2, 3, BrassDark);
-            return c.ToSprite("SlotCabinet");
-        });
-
-        // ── 3×5 픽셀 글자 (표지판용) ──
+        /// <summary>5×7 픽셀 글자 (위 행부터).</summary>
         static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
         {
-            ['J'] = new[] { "001", "001", "001", "101", "010" },
-            ['A'] = new[] { "010", "101", "111", "101", "101" },
-            ['C'] = new[] { "011", "100", "100", "100", "011" },
-            ['K'] = new[] { "101", "101", "110", "101", "101" },
-            ['P'] = new[] { "110", "101", "110", "100", "100" },
-            ['O'] = new[] { "010", "101", "101", "101", "010" },
-            ['T'] = new[] { "111", "010", "010", "010", "010" },
+            { 'J', new[] { "..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.." } },
+            { 'A', new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" } },
+            { 'C', new[] { ".###.", "#...#", "#....", "#....", "#....", "#...#", ".###." } },
+            { 'K', new[] { "#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#" } },
+            { 'P', new[] { "####.", "#...#", "#...#", "####.", "#....", "#....", "#...." } },
+            { 'O', new[] { ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###." } },
+            { 'T', new[] { "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.." } },
         };
-
-        /// <summary>(x, y) = 첫 글자 왼쪽 아래. 그림자는 1px 아래.</summary>
-        static void DrawText(PixelCanvas c, string text, int x, int y, Color color, Color shadow)
-        {
-            for (int pass = 0; pass < 2; pass++)
-            {
-                int cx = x;
-                foreach (char ch in text)
-                {
-                    if (Glyphs.TryGetValue(ch, out var rows))
-                        for (int r = 0; r < 5; r++)
-                        for (int i = 0; i < 3; i++)
-                            if (rows[r][i] == '1')
-                                c.Set(cx + i, y + 4 - r - (pass == 0 ? 1 : 0), pass == 0 ? shadow : color);
-                    cx += 4;
-                }
-            }
-        }
     }
 }
