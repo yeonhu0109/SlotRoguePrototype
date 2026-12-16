@@ -5,20 +5,46 @@ using UnityEngine.UI;
 namespace SlotRogue.View
 {
     /// <summary>
-    /// 카메라·캔버스·앵커 뼈대. 모듈은 자기 오브젝트를 아래 루트/레이어 밑에 만든다.
+    /// 카메라·캔버스·앵커 뼈대. 모듈은 자기 오브젝트를 아래 레이어/영역 밑에 만든다.
     ///
-    /// 월드 좌표(미터, y-up): 테이블 윗면 y=0, 플레이어는 -z 쪽, 딜러는 +z 쪽.
-    ///   SlotAnchor   (-1.6, 0, 0.5), y축 -20° — 슬롯 머신 바닥 중앙 (테이블 왼쪽, 정면이 플레이어 쪽을 향함)
-    ///   DealerAnchor (0, 0, 2.4)   — 딜러 발밑 중앙 (테이블 너머)
-    /// 카메라는 CameraPivot의 자식. 화면 흔들림은 Camera.transform.localPosition만 건드릴 것.
+    /// 화면은 전부 캔버스(기준 해상도 1920×1080, Screen Space Overlay) 안의 2D 픽셀 그림이다.
+    /// 아트 1픽셀 = 캔버스 <see cref="PixelScale"/>(6)단위 → 논리 해상도 320×180, 1080p 6배 / 720p 4배.
+    /// 위치·크기는 6의 배수로 맞춰야 픽셀이 고르게 나온다.
     ///
-    /// 캔버스(기준 해상도 1920×1080, Screen Space Overlay) 레이어, 아래일수록 위에 그려짐:
-    ///   HudLayer → SlotUiLayer → HandLayer → OverlayLayer → FxLayer
+    /// 레이어 (아래일수록 위에 그려짐):
+    ///   ShakeRoot/WorldLayer (배경·테이블·딜러·슬롯 머신, 화면 흔들림은 ShakeRoot만 움직인다)
+    ///   → HudLayer → SlotUiLayer → HandLayer → OverlayLayer → FxLayer
+    ///
+    /// WorldLayer 안의 영역 (캔버스 좌표, 왼쪽 아래 원점, 각 영역의 pivot은 중앙):
+    ///   TableArea  x 0~1920,   y 0~612   — 테이블 (윗변 y=612)
+    ///   DealerArea x 780~1140, y 480~948 — 딜러 (하반신은 테이블 뒤)
+    ///   SlotArea   x 48~528,   y 300~876 — 슬롯 머신 캐비닛
+    /// 다른 모듈이 참조하는 지점 (담당 모듈이 위치를 옮겨도 됨, 사용하는 쪽은 매번 현재 위치를 읽는다):
+    ///   SlotCardExit (SlotArea 안) — 정산된 카드가 나오는 배출구
+    ///   DealerIntent (DealerArea 안) — 딜러 의도 아이콘 위치
+    ///   DealerHit    (DealerArea 안) — 딜러 피격 숫자 위치
+    ///
+    /// ※ 3D 멤버(Camera 제외: World·TableRoot·SlotAnchor·DealerAnchor·CameraPivot·WorldToLayer)는
+    ///   2D 전환 중 컴파일 유지용이며 전환이 끝나면 제거한다. 새 코드에서 쓰지 말 것.
     /// </summary>
     public sealed class SceneRig
     {
         public const float ReferenceWidth = 1920f;
         public const float ReferenceHeight = 1080f;
+
+        /// <summary>아트 1픽셀 = 캔버스 몇 단위인가.</summary>
+        public const int PixelScale = 6;
+        /// <summary>픽셀 스프라이트의 pixelsPerUnit. 캔버스 referencePixelsPerUnit(100) / PixelScale.</summary>
+        public const float PixelPPU = 100f / PixelScale;
+
+        public RectTransform ShakeRoot { get; private set; }
+        public RectTransform WorldLayer { get; private set; }
+        public RectTransform TableArea { get; private set; }
+        public RectTransform DealerArea { get; private set; }
+        public RectTransform SlotArea { get; private set; }
+        public RectTransform SlotCardExit { get; private set; }
+        public RectTransform DealerIntent { get; private set; }
+        public RectTransform DealerHit { get; private set; }
 
         public Camera Camera { get; private set; }
         public Transform CameraPivot { get; private set; }
@@ -71,6 +97,15 @@ namespace SlotRogue.View
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
 
+            rig.ShakeRoot = Layer(canvasGo.transform, "ShakeRoot");
+            rig.WorldLayer = Layer(rig.ShakeRoot, "WorldLayer");
+            rig.TableArea = Area(rig.WorldLayer, "TableArea", 0, 0, 1920, 612);
+            rig.DealerArea = Area(rig.WorldLayer, "DealerArea", 780, 480, 360, 468);
+            rig.SlotArea = Area(rig.WorldLayer, "SlotArea", 48, 300, 480, 576);
+            rig.SlotCardExit = Point(rig.SlotArea, "SlotCardExit", new Vector2(0f, -204f));
+            rig.DealerIntent = Point(rig.DealerArea, "DealerIntent", new Vector2(0f, 270f));
+            rig.DealerHit = Point(rig.DealerArea, "DealerHit", new Vector2(0f, 60f));
+
             rig.HudLayer = Layer(canvasGo.transform, "HudLayer");
             rig.SlotUiLayer = Layer(canvasGo.transform, "SlotUiLayer");
             rig.HandLayer = Layer(canvasGo.transform, "HandLayer");
@@ -85,7 +120,16 @@ namespace SlotRogue.View
             return rig;
         }
 
-        /// <summary>월드 좌표 → 캔버스 레이어의 로컬 좌표 (3D 오브젝트 위에 2D 연출을 띄울 때).</summary>
+        /// <summary>
+        /// target(예: SlotCardExit) 기준 offset 지점을 layer의 로컬 좌표로. 레이어가 달라도(흔들림 포함) 화면상 같은 점.
+        /// </summary>
+        public Vector2 ToLayer(RectTransform target, Vector2 offset, RectTransform layer)
+        {
+            var world = target.TransformPoint(offset);
+            return layer.InverseTransformPoint(world);
+        }
+
+        /// <summary>[2D 전환 중 임시] 월드 좌표 → 캔버스 레이어의 로컬 좌표.</summary>
         public Vector2 WorldToLayer(Vector3 worldPos, RectTransform layer)
         {
             Vector3 screen = Camera.WorldToScreenPoint(worldPos);
@@ -112,6 +156,21 @@ namespace SlotRogue.View
         {
             var rt = UIFactory.Rect(parent, name);
             UIFactory.Stretch(rt);
+            return rt;
+        }
+
+        /// <summary>캔버스 왼쪽 아래 원점 기준 (x, y, w, h) 영역. pivot은 중앙.</summary>
+        static RectTransform Area(RectTransform parent, string name, float x, float y, float w, float h)
+        {
+            var rt = UIFactory.Rect(parent, name);
+            UIFactory.Place(rt, Vector2.zero, new Vector2(0.5f, 0.5f), new Vector2(x + w * 0.5f, y + h * 0.5f), new Vector2(w, h));
+            return rt;
+        }
+
+        static RectTransform Point(RectTransform parent, string name, Vector2 local)
+        {
+            var rt = UIFactory.Rect(parent, name);
+            UIFactory.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), local, Vector2.zero);
             return rt;
         }
     }

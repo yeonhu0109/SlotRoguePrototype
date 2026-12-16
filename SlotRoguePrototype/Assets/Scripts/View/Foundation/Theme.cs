@@ -38,10 +38,21 @@ namespace SlotRogue.View
         public static Color SymbolColor(SymbolType s) => SymbolColors[s];
 
         static Font font;
-        /// <summary>한글이 나오는 OS 폰트 (legacy UI.Text용).</summary>
-        public static Font Font => font != null
-            ? font
-            : font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial" }, 32);
+        /// <summary>
+        /// 한글 픽셀 폰트 Galmuri11 (Resources/Fonts, SIL OFL 1.1). 없으면 한글이 나오는 OS 폰트.
+        /// 픽셀 폰트라 크기는 11의 배수(22, 33, 44…)에 가까울수록 또렷하다.
+        /// </summary>
+        public static Font Font
+        {
+            get
+            {
+                if (font != null) return font;
+                font = Resources.Load<Font>("Fonts/Galmuri11");
+                if (font == null)
+                    font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial" }, 32);
+                return font;
+            }
+        }
     }
 
     /// <summary>

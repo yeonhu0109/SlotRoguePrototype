@@ -46,8 +46,7 @@ namespace SlotRogue.View
         HudOverlay overlay;
 
         // 화면 흔들림
-        float shakeTime, shakeDuration, shakeAmp;
-        Vector3 camBase;
+        float shakeTime, shakeDuration, shakeAmp; // shakeAmp: 캔버스 단위
 
         static readonly Color BlockBlue = new Color(0.55f, 0.75f, 1f);
         static readonly Color GaugeOff = new Color(0.16f, 0.13f, 0.1f, 0.95f);
@@ -57,7 +56,6 @@ namespace SlotRogue.View
         protected override void Build()
         {
             table = Game.GetComponentInChildren<TableView>();
-            camBase = Rig.Camera.transform.localPosition;
             overlay = new HudOverlay(Game, Rig.OverlayLayer, this);
             BuildEnemyHud();
             BuildIntent();
@@ -176,7 +174,7 @@ namespace SlotRogue.View
             shownAp = -1;
             statusSig = null;
             shakeTime = 0f;
-            Rig.Camera.transform.localPosition = camBase;
+            Rig.ShakeRoot.anchoredPosition = Vector2.zero;
             Refresh(true);
             // 첫 턴은 TurnStarted가 오지 않으므로 딜러 등장 뒤 배너를 띄운다
             int floor = Game.Run.Floor;
@@ -288,7 +286,7 @@ namespace SlotRogue.View
         IEnumerator EnemyHit(int amount, int absorbed, int hp, int maxHp)
         {
             enemyBar.Set(hp, maxHp);
-            var at = Rig.WorldToLayer(table != null ? table.HitWorldPosition : Rig.DealerAnchor.position + Vector3.up * 1.3f, Rig.FxLayer);
+            var at = Rig.ToLayer(Rig.DealerHit, Vector2.zero, Rig.FxLayer);
             if (absorbed > 0)
             {
                 shownEnemyBlock = Mathf.Max(0, shownEnemyBlock - absorbed);
@@ -454,11 +452,14 @@ namespace SlotRogue.View
             Destroy(img.gameObject);
         }
 
+        /// <summary>amplitude는 예전 3D 카메라 기준(미터)이라 캔버스 단위로 환산한다.</summary>
+        const float ShakeUnitsPerMeter = 400f;
+
         void Shake(float duration, float amplitude)
         {
+            shakeAmp = Mathf.Max(shakeTime > 0f ? shakeAmp : 0f, amplitude * ShakeUnitsPerMeter);
             shakeDuration = duration;
             shakeTime = duration;
-            shakeAmp = Mathf.Max(shakeTime > 0f ? shakeAmp : 0f, amplitude);
         }
 
         // ───────────── 상태 갱신 ─────────────
@@ -646,24 +647,27 @@ namespace SlotRogue.View
                             && (table == null || table.DealerPresence > 0.6f);
                 if (!intentFiring)
                     intentGroup.alpha = Mathf.MoveTowards(intentGroup.alpha, show ? 1f : 0f, Time.deltaTime * 5f);
-                var world = table != null ? table.IntentWorldPosition : Rig.DealerAnchor.position + Vector3.up * 1.95f;
-                var pos = Rig.WorldToLayer(world, Rig.HudLayer);
+                var pos = Rig.ToLayer(Rig.DealerIntent, Vector2.zero, Rig.HudLayer);
                 float top = Rig.HudLayer.rect.height * 0.5f - 140f - 100f;
                 pos.y = Mathf.Min(pos.y, top);
                 intentRoot.anchoredPosition = pos;
             }
 
-            var cam = Rig.Camera.transform;
+            // 화면 흔들림: 월드 레이어(ShakeRoot)만 픽셀 격자 단위로 움직인다
             if (shakeTime > 0f)
             {
                 shakeTime -= Time.deltaTime;
                 float k = Mathf.Clamp01(shakeTime / Mathf.Max(0.01f, shakeDuration));
                 float a = shakeAmp * k * k;
                 float t = Time.time * 60f;
-                cam.localPosition = camBase + new Vector3((Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 2f * a, (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 2f * a, 0f);
-                if (shakeTime <= 0f) { cam.localPosition = camBase; shakeAmp = 0f; }
+                var offset = new Vector2((Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 2f * a, (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 2f * a);
+                Rig.ShakeRoot.anchoredPosition = SnapToPixel(offset);
+                if (shakeTime <= 0f) { Rig.ShakeRoot.anchoredPosition = Vector2.zero; shakeAmp = 0f; }
             }
         }
+
+        static Vector2 SnapToPixel(Vector2 v) =>
+            new Vector2(Mathf.Round(v.x / SceneRig.PixelScale), Mathf.Round(v.y / SceneRig.PixelScale)) * SceneRig.PixelScale;
 
         /// <summary>HudLayer 위젯 위치 → FxLayer 로컬 좌표 (두 레이어 모두 전체 화면 stretch).</summary>
         Vector2 LayerPos(RectTransform rt)

@@ -37,9 +37,61 @@ public static class PrototypeSetup
         AssetDatabase.SaveAssets();
     }
 
+    const string ArtLibraryPath = "Assets/Resources/ArtLibrary.asset";
+
+    /// <summary>
+    /// Assets/Art의 외부 에셋을 찾아 Resources/ArtLibrary.asset으로 묶는다 (런타임은 Resources로만 읽을 수 있음).
+    /// 에셋이 하나도 없으면 ArtLibrary를 지워서 게임이 대체 그래픽으로 돌게 한다.
+    /// 외부 에셋은 공개 저장소에 올리지 않으므로 ArtLibrary.asset도 .gitignore 대상이다.
+    /// </summary>
+    [MenuItem("SlotRogue/Build Art Library")]
+    public static void BuildArtLibrary()
+    {
+        // 임포트 규칙(PixelArtImporter)이 확실히 적용되도록 다시 임포트
+        var folders = Array.FindAll(new[] { "Assets/Art", "Assets/Resources/Fonts" }, AssetDatabase.IsValidFolder);
+        if (folders.Length > 0)
+        foreach (var guid in AssetDatabase.FindAssets("", folders))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!AssetDatabase.IsValidFolder(path)) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        }
+
+        var lib = UnityEngine.ScriptableObject.CreateInstance<SlotRogue.View.ArtLibrary>();
+        lib.Weapons = FindArt("Iconset_basic.png");
+        lib.Chips = FindArt("Chips.png");
+        lib.Dealer = FindArt("Dealer.png");
+        lib.CardsHearts = FindArt("Cards_Hearts.png");
+
+        bool any = lib.Weapons != null || lib.Chips != null || lib.Dealer != null || lib.CardsHearts != null;
+        if (!any)
+        {
+            if (File.Exists(ArtLibraryPath)) AssetDatabase.DeleteAsset(ArtLibraryPath);
+            UnityEngine.Debug.Log("[ArtLibrary] Assets/Art 에셋 없음 → 대체 그래픽 사용");
+            return;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(ArtLibraryPath));
+        if (File.Exists(ArtLibraryPath)) AssetDatabase.DeleteAsset(ArtLibraryPath);
+        AssetDatabase.CreateAsset(lib, ArtLibraryPath);
+        AssetDatabase.SaveAssets();
+        UnityEngine.Debug.Log($"[ArtLibrary] weapons={lib.Weapons != null} chips={lib.Chips != null} dealer={lib.Dealer != null} cards={lib.CardsHearts != null}");
+    }
+
+    static UnityEngine.Texture2D FindArt(string fileName)
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Art")) return null;
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art" }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetFileName(path) == fileName && !path.Contains("Iconset_selected"))
+                return AssetDatabase.LoadAssetAtPath<UnityEngine.Texture2D>(path);
+        }
+        return null;
+    }
+
     public static void BuildWindows()
     {
         EnsureRuntimeAssets();
+        BuildArtLibrary();
         if (!File.Exists(ScenePath)) CreateMainScene();
 
         string output = GetArg("-buildOutput") ?? "Builds/Windows/SlotRoguePrototype.exe";

@@ -9,6 +9,13 @@ SlotRoguePrototype/[Uu]ser[Ss]ettings/
 SlotRoguePrototype/[Mm]emoryCaptures/
 SlotRoguePrototype/[Rr]ecordings/
 
+# 외부 구매/다운로드 아트 에셋 — 라이선스상 재배포 금지라 공개 저장소에 올리지 않는다
+SlotRoguePrototype/Assets/Art/
+SlotRoguePrototype/Assets/Art.meta
+# 위 에셋을 참조하는 자동 생성물 (PrototypeSetup.BuildArtLibrary)
+SlotRoguePrototype/Assets/Resources/ArtLibrary.asset
+SlotRoguePrototype/Assets/Resources/ArtLibrary.asset.meta
+
 # Claude Code 로컬 (에이전트 worktree 등)
 .claude/
 

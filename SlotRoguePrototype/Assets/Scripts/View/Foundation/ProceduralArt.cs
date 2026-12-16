@@ -6,54 +6,87 @@ using UnityEngine;
 namespace SlotRogue.View
 {
     /// <summary>
-    /// 코드로 그린 임시 아트. 실제 그림으로 교체할 때는 이 클래스의 반환값만 바꾸면 된다.
-    /// 모든 결과는 캐시되며, 텍스처는 128px(아이콘) / 64px(UI 기본형).
+    /// 공용 아트 공급처. 전부 픽셀 스프라이트(Point 필터, PPU = <see cref="SceneRig.PixelPPU"/>)라
+    /// Image.SetNativeSize()가 아트 1픽셀 = 캔버스 <see cref="SceneRig.PixelScale"/>단위로 맞춘다.
+    /// 외부 에셋(<see cref="PixelArt"/>)이 있으면 그걸 쓰고, 없으면 코드로 그린 그림을 픽셀로 줄여 쓴다.
     /// </summary>
     public static class ProceduralArt
     {
         public const int IconSize = 128;
+        /// <summary>심볼 아이콘 한 변 (텍셀). 외부 무기 아이콘과 같은 16 + 외곽선 여백.</summary>
+        public const int PixelIconSize = 18;
 
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
         static readonly Dictionary<SymbolType, Texture2D> symbolTextures = new Dictionary<SymbolType, Texture2D>();
 
-        /// <summary>흰색 라운드 사각형 (9-slice). Image.color로 틴트.</summary>
+        /// <summary>흰색 픽셀 사각형, 모서리 1픽셀 깎음 (9-slice, 테두리 2텍셀). Image.color로 틴트.</summary>
         public static Sprite RoundedRect => Cached("rrect", () =>
         {
-            var p = new Painter(64);
-            p.Fill(q => Sdf.Box(q, Vector2.zero, new Vector2(0.98f, 0.98f), 0.45f), Color.white);
-            return Sprite.Create(p.ToTexture("RoundedRect"), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
-                SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
+            var c = new PixelCanvas(6, 6);
+            c.Rect(1, 0, 4, 6, Color.white);
+            c.Rect(0, 1, 6, 4, Color.white);
+            return c.ToSprite("RoundedRect", new Vector4(2, 2, 2, 2));
         });
 
-        /// <summary>흰색 원.</summary>
+        /// <summary>흰색 픽셀 원 (지름 16텍셀).</summary>
         public static Sprite Circle => Cached("circle", () =>
         {
-            var p = new Painter(64);
-            p.Fill(q => Sdf.Circle(q, Vector2.zero, 0.97f), Color.white);
-            return ToSprite(p.ToTexture("Circle"));
+            var c = new PixelCanvas(16, 16);
+            c.Disc(8f, 8f, 8f, Color.white);
+            return c.ToSprite("Circle");
         });
 
-        /// <summary>가운데가 밝고 가장자리로 사라지는 원형 글로우 (발광/하이라이트용).</summary>
+        /// <summary>가운데가 밝고 가장자리로 사라지는 원형 글로우. 알파를 4단계로 끊고 경계는 디더로 섞는다.</summary>
         public static Sprite SoftGlow => Cached("glow", () =>
         {
-            const int n = 64;
-            var tex = NewTexture(n, "SoftGlow");
-            var px = new Color[n * n];
+            const int n = 32;
+            var c = new PixelCanvas(n, n);
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
                 float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                px[y * n + x] = new Color(1f, 1f, 1f, a * a);
+                a *= a;
+                float level = Mathf.Floor(a * 4f + PixelCanvas.Bayer(x, y)) / 4f;
+                if (level > 0f) c.Set(x, y, new Color(1f, 1f, 1f, Mathf.Min(level, 1f)));
             }
-            tex.SetPixels(px);
-            tex.Apply();
-            return ToSprite(tex);
+            return c.ToSprite("SoftGlow");
         });
 
-        public static Sprite SymbolIcon(SymbolType s) => Cached("sym_" + s, () => ToSprite(SymbolTexture(s)));
+        /// <summary>심볼 아이콘 (픽셀). 외부 에셋이 있으면 그 그림, 없으면 코드 그림을 18×18로 줄인 것.</summary>
+        public static Sprite SymbolIcon(SymbolType s) => Cached("sym_" + s, () => PixelArt.ExternalSymbol(s) ?? PixelatedSymbol(s));
 
-        /// <summary>심볼 아이콘 텍스처 (투명 배경). 3D 릴 면에 Materials.Unlit(Color.white, tex)로 붙이면 된다.</summary>
+        /// <summary>코드로 그린 심볼을 16×16으로 줄이고 1픽셀 외곽선을 두른 픽셀 아이콘 (18×18).</summary>
+        public static Sprite PixelatedSymbol(SymbolType s) => Cached("psym_" + s, () =>
+        {
+            var p = new Painter(IconSize);
+            DrawSymbol(p, s);
+            var src = p.Pixels;
+            const int inner = PixelIconSize - 2, block = IconSize / inner;
+            var c = new PixelCanvas(PixelIconSize, PixelIconSize);
+            for (int by = 0; by < inner; by++)
+            for (int bx = 0; bx < inner; bx++)
+            {
+                // 블록 평균 (알파 가중). 절반 이상 덮인 칸만 찍어서 가장자리를 또렷하게.
+                Color sum = Color.clear;
+                float alpha = 0f;
+                for (int y = 0; y < block; y++)
+                for (int x = 0; x < block; x++)
+                {
+                    var q = src[(by * block + y) * IconSize + bx * block + x];
+                    sum += q * q.a;
+                    alpha += q.a;
+                }
+                alpha /= block * block;
+                if (alpha < 0.45f) continue;
+                var rgb = sum / (alpha * block * block);
+                c.Set(bx + 1, by + 1, new Color(rgb.r, rgb.g, rgb.b, 1f));
+            }
+            c.Outline(Outline);
+            return c.ToSprite("PixelSymbol_" + s);
+        });
+
+        /// <summary>심볼 아이콘 텍스처 (128px, 부드러운 원본). 픽셀 화면에서는 <see cref="SymbolIcon"/>을 쓸 것.</summary>
         public static Texture2D SymbolTexture(SymbolType s)
         {
             if (symbolTextures.TryGetValue(s, out var t)) return t;
@@ -215,6 +248,9 @@ namespace SlotRogue.View
             this.size = size;
             px = new Color[size * size];
         }
+
+        /// <summary>칠한 결과 (행 우선, y=0이 아래).</summary>
+        public Color[] Pixels => px;
 
         /// <summary>sdf(p) &lt; 0 인 영역을 color로 덮어 칠한다 (알파 합성).</summary>
         public void Fill(Func<Vector2, float> sdf, Color color)

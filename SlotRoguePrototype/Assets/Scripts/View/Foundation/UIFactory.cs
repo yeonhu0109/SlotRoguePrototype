@@ -46,6 +46,19 @@ namespace SlotRogue.View
             return img;
         }
 
+        /// <summary>
+        /// 픽셀 스프라이트를 원래 크기(아트 1픽셀 = <see cref="SceneRig.PixelScale"/>단위, × scale)로 놓는다.
+        /// scale은 정수로 쓸 것 (픽셀 크기가 화면 전체에서 같아야 한다).
+        /// </summary>
+        public static Image PixelImage(Transform parent, string name, Sprite sprite, int scale = 1, Color? color = null)
+        {
+            var img = Image(parent, name, color ?? Color.white, sprite, false);
+            img.raycastTarget = false;
+            if (sprite != null)
+                img.rectTransform.sizeDelta = sprite.rect.size * (SceneRig.PixelScale * scale);
+            return img;
+        }
+
         public static Text Text(Transform parent, string name, string content, int size, Color color,
             TextAnchor align = TextAnchor.MiddleCenter)
         {
