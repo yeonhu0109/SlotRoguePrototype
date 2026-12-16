@@ -294,7 +294,14 @@ namespace SlotRogue.EditorTools
             foreach (var c in colors)
                 for (int h = 1; h <= 4; h++) chips.Add(ThirdPartySprite("Chips.png", $"chips_{c}_{h}"));
 
-            catalog.EditorSet(symbols, null, frames, floors, chips.ToArray());
+            // 유물 아이콘: Shop 모듈이 구운 Art/Icons/Relics/<RelicType>.png (없으면 기존 값 유지)
+            var relics = ((RelicType[])Enum.GetValues(typeof(RelicType))).Select(r => new VisualCatalog.RelicEntry
+            {
+                Relic = r,
+                Icon = AssetDatabase.LoadAssetAtPath<Sprite>($"{Root}/Art/Icons/Relics/{r}.png"),
+            }).Where(e => e.Icon != null).ToArray();
+
+            catalog.EditorSet(symbols, relics.Length > 0 ? relics : null, frames, floors, chips.ToArray());
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
         }
