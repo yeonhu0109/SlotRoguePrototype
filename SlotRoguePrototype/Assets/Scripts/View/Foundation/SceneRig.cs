@@ -23,8 +23,6 @@ namespace SlotRogue.View
     ///
     /// UI가 따라가는 지점: SlotCardExit(카드 배출구) / DealerIntent(의도 아이콘) / DealerHit(피격 숫자).
     /// 담당 모듈이 <see cref="Follow"/>로 3D Transform에 붙이면 매 프레임 화면 위치로 옮겨진다. 쓰는 쪽은 매번 현재 위치를 읽는다.
-    ///
-    /// ※ TableArea·DealerArea·SlotArea는 2D 시절 영역으로, 3D 전환이 끝나면 제거한다. 새 코드에서 쓰지 말 것.
     /// </summary>
     public sealed class SceneRig
     {
@@ -46,9 +44,6 @@ namespace SlotRogue.View
 
         public RectTransform ShakeRoot { get; private set; }
         public RectTransform WorldLayer { get; private set; }
-        public RectTransform TableArea { get; private set; }
-        public RectTransform DealerArea { get; private set; }
-        public RectTransform SlotArea { get; private set; }
         public RectTransform SlotCardExit { get; private set; }
         public RectTransform DealerIntent { get; private set; }
         public RectTransform DealerHit { get; private set; }
@@ -133,12 +128,9 @@ namespace SlotRogue.View
             rig.WorldView.texture = rig.WorldTexture;
             rig.WorldView.raycastTarget = false;
             UIFactory.Stretch(rig.WorldView.rectTransform);
-            rig.TableArea = Area(rig.WorldLayer, "TableArea", 0, 0, 1920, 612);
-            rig.DealerArea = Area(rig.WorldLayer, "DealerArea", 780, 420, 360, 468);
-            rig.SlotArea = Area(rig.WorldLayer, "SlotArea", 48, 300, 480, 576);
-            rig.SlotCardExit = Point(rig.SlotArea, "SlotCardExit", new Vector2(0f, -204f));
-            rig.DealerIntent = Point(rig.DealerArea, "DealerIntent", new Vector2(0f, 270f));
-            rig.DealerHit = Point(rig.DealerArea, "DealerHit", new Vector2(0f, 60f));
+            rig.SlotCardExit = Point(rig.WorldLayer, "SlotCardExit", Vector2.zero);
+            rig.DealerIntent = Point(rig.WorldLayer, "DealerIntent", Vector2.zero);
+            rig.DealerHit = Point(rig.WorldLayer, "DealerHit", Vector2.zero);
 
             rig.HudLayer = Layer(canvasGo.transform, "HudLayer");
             rig.SlotUiLayer = Layer(canvasGo.transform, "SlotUiLayer");
@@ -238,14 +230,6 @@ namespace SlotRogue.View
         {
             var rt = UIFactory.Rect(parent, name);
             UIFactory.Stretch(rt);
-            return rt;
-        }
-
-        /// <summary>캔버스 왼쪽 아래 원점 기준 (x, y, w, h) 영역. pivot은 중앙.</summary>
-        static RectTransform Area(RectTransform parent, string name, float x, float y, float w, float h)
-        {
-            var rt = UIFactory.Rect(parent, name);
-            UIFactory.Place(rt, Vector2.zero, new Vector2(0.5f, 0.5f), new Vector2(x + w * 0.5f, y + h * 0.5f), new Vector2(w, h));
             return rt;
         }
 

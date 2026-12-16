@@ -105,5 +105,6 @@
 - [x] 1단계 기반: 3D 카메라 → 320×180 RenderTexture → WorldView(RawImage), SceneRig.Follow(UI 지점을 3D에 붙임),
       ScreenRay(화면 → 3D 광선), Materials.PixelLit, GameController.RequestBuy/RequestLeaveShop/ItemBought,
       오토파일럿 상점 처리(하나 사고 떠나기), 보상 오버레이 제거
-- [ ] 2단계 분업: Table(3D 방·테이블 복원 + 2D 딜러 빌보드) / Slot(3D 캐비닛 복원 + 픽셀 심볼) / Shop(1인칭 이동·상점 공간·구매 UI)
-- [ ] 3단계 통합: 병합, 2D 영역(TableArea 등) 제거, 빌드·스크린샷, 커밋·푸시
+- [x] 2단계 분업: Table(3D 방·테이블 복원 + 2D 딜러 빌보드) / Slot(3D 캐비닛 복원 + 픽셀 심볼) / Shop(1인칭 이동·상점 공간·구매 UI)
+- [x] 3단계 통합: 병합(충돌 없음), 2D 영역 제거, 테스트 29/29, 빌드 성공, 오토파일럿 140장 로그 예외 0
+      — 1층 승리 → 상점 구매 → 2층 전투 정상 표시 확인 (사용자 제보 '상점 후 어두운 화면'은 합친 빌드에서 재현 안 됨)
