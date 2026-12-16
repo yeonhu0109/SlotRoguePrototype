@@ -292,6 +292,19 @@ namespace SlotRogue.EditorTools
                 new VisualCatalog.DealerFloor { Label = "카드 카운터", Tint = new Color(0.72f, 0.84f, 1f) },
                 new VisualCatalog.DealerFloor { Label = "심연의 딜러", Tint = new Color(0.32f, 0.27f, 0.33f), RedEyes = true },
             };
+            // 층 전용 딜러 (Tools/AssetGen으로 만든 Art/Dealer/Floor<N>/frame_*.png): 그림 자체 색을 쓰고 덧씌우는 눈은 끈다
+            for (int f = 0; f < floors.Length; f++)
+            {
+                string dir = $"{Root}/Art/Dealer/Floor{f}";
+                if (!AssetDatabase.IsValidFolder(dir)) continue;
+                var own = AssetDatabase.FindAssets("t:Sprite", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath)
+                    .Where(p => Path.GetFileName(p).StartsWith("frame_")).OrderBy(p => p, StringComparer.Ordinal)
+                    .Select(AssetDatabase.LoadAssetAtPath<Sprite>).Where(sp => sp != null).ToArray();
+                if (own.Length == 0) continue;
+                floors[f].Frames = own;
+                floors[f].Tint = Color.white;
+                floors[f].RedEyes = false;
+            }
             string[] colors = { "Navy", "Yellow", "Red", "Blue" };
             var chips = new List<Sprite>();
             foreach (var c in colors)

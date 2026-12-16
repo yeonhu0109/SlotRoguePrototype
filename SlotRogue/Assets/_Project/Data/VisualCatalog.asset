@@ -65,14 +65,29 @@ MonoBehaviour:
   - {fileID: -849966229, guid: 9646ff0c0ac17bd42b2a35cfc75d772a, type: 3}
   dealerFloors:
   - Label: "\uCDE8\uD55C \uB3C4\uBC15\uAFBC"
-    Tint: {r: 1, g: 0.82, b: 0.74, a: 1}
+    Tint: {r: 1, g: 1, b: 1, a: 1}
     RedEyes: 0
+    Frames:
+    - {fileID: 21300000, guid: 341f57e94a888f24cba720802d6e5654, type: 3}
+    - {fileID: 21300000, guid: 852157a32ee8ad7418b6da9647b57ef9, type: 3}
+    - {fileID: 21300000, guid: db07e4b7122d3ec4290c9859f4c2a9cc, type: 3}
+    - {fileID: 21300000, guid: 22f7eb8b97e99ef4188318f1ecc97191, type: 3}
   - Label: "\uCE74\uB4DC \uCE74\uC6B4\uD130"
-    Tint: {r: 0.72, g: 0.84, b: 1, a: 1}
+    Tint: {r: 1, g: 1, b: 1, a: 1}
     RedEyes: 0
+    Frames:
+    - {fileID: 21300000, guid: a97b6cfdb5eb3b845bc7ae632f0f8bb7, type: 3}
+    - {fileID: 21300000, guid: ea9bad9bfd93adc4490c59f2c53603ef, type: 3}
+    - {fileID: 21300000, guid: a6b4bccb33dad2f49ba5122d7df10fde, type: 3}
+    - {fileID: 21300000, guid: 2f1906e6ef42043488ba2195a0300988, type: 3}
   - Label: "\uC2EC\uC5F0\uC758 \uB51C\uB7EC"
-    Tint: {r: 0.32, g: 0.27, b: 0.33, a: 1}
-    RedEyes: 1
+    Tint: {r: 1, g: 1, b: 1, a: 1}
+    RedEyes: 0
+    Frames:
+    - {fileID: 21300000, guid: 15849e7676d91674490e58fa817fb932, type: 3}
+    - {fileID: 21300000, guid: 0409a6db0e7505049b59fc1375d73964, type: 3}
+    - {fileID: 21300000, guid: af71da8e545b77c48996dfa8df61c854, type: 3}
+    - {fileID: 21300000, guid: 0392295c4e124054cbf0e06056065a7c, type: 3}
   chipStacks:
   - {fileID: -1801291172, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}
   - {fileID: -256904216, guid: 4af9c26b59f916244ad5a19365bf7552, type: 3}

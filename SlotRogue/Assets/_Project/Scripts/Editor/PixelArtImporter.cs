@@ -11,8 +11,11 @@ namespace SlotRogue.EditorTools
     {
         const string Art = "Assets/_Project/Art/";
         const string ThirdParty = "Assets/_Project/ThirdParty/";
+        const string Dealer = "Assets/_Project/Art/Dealer/";
+        /// <summary>딜러 스프라이트의 월드 높이 = 기존 딜러(39px, PPU 100/6)와 같게.</summary>
+        const float DealerWorldHeight = 39f / (100f / 6f);
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessTexture()
         {
@@ -28,6 +31,11 @@ namespace SlotRogue.EditorTools
             ti.spritePixelsPerUnit = 100f / 6f; // UI: SetNativeSize 시 1픽셀 = 캔버스 6단위 (Stage.PixelScale)
             ti.alphaIsTransparency = true;
             ti.wrapMode = TextureWrapMode.Clamp;
+            if (assetPath.StartsWith(Dealer))
+            {
+                ti.GetSourceTextureWidthAndHeight(out _, out int h);
+                ti.spritePixelsPerUnit = h / DealerWorldHeight; // 해상도가 달라도 같은 크기로 보이게
+            }
         }
     }
 }

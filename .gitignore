@@ -62,3 +62,7 @@ SlotRogue/[Rr]ecordings/
 # 외부 구매/다운로드 아트 에셋 — 라이선스상 재배포 금지, 공개 저장소에 올리지 않는다 (ProjectSetup.SetupAll이 분할·연결)
 SlotRogue/Assets/_Project/ThirdParty/
 SlotRogue/Assets/_Project/ThirdParty.meta
+
+# 에셋 생성 도구 출력물 (후보 이미지 — 고른 결과만 SlotRogue/Assets에 넣는다)
+Tools/AssetGen/out/
+__pycache__/

@@ -1,0 +1,101 @@
+{
+  "name": "dealer",
+  "workflow": "sprite_txt2img.json",
+  "count": 8,
+  "params": {
+    "checkpoint": "sd_xl_base_1.0_0.9vae.safetensors",
+    "lora": "pixel-art-xl.safetensors",
+    "lora_strength": 1.2,
+    "width": 832,
+    "height": 1216,
+    "steps": 30,
+    "cfg": 6.5,
+    "sampler": "dpmpp_2m",
+    "scheduler": "karras",
+    "negative": "3d render, realistic, photo, blurry, text, watermark, signature, frame, border, multiple people, full body, legs, side view, back view, detailed background, gradient background"
+  },
+  "pixelize": {
+    "width": 48,
+    "height": 64,
+    "colors": 18,
+    "outline": true,
+    "tolerance": 40
+  },
+  "variants": {
+    "floor0": {
+      "label": "취한 도박꾼",
+      "seed": 1000,
+      "prompt": "pixel art, upper body portrait of a casino card dealer facing the viewer, drunk gambler, messy hair, flushed red cheeks, loosened bow tie, wrinkled white shirt and black vest, tired grin, warm lamp light, dark underground casino mood, simple, flat colors, plain flat gray background"
+    },
+    "floor1": {
+      "label": "카드 카운터",
+      "seed": 2000,
+      "prompt": "pixel art, upper body portrait of a casino card dealer facing the viewer, cold calculating card counter, slicked back hair, thin round glasses, neat black suit and bow tie, expressionless, cold blue light, dark underground casino mood, simple, flat colors, plain flat gray background"
+    },
+    "floor2": {
+      "label": "심연의 딜러",
+      "seed": 3000,
+      "prompt": "pixel art, upper body portrait of a sinister casino dealer facing the viewer, face hidden in deep shadow, glowing red eyes, tall black top hat, black suit, pale hands, ominous, dark underground casino mood, simple, flat colors, plain flat gray background"
+    }
+  },
+  "final": {
+    "dest": "SlotRogue/Assets/_Project/Art/Dealer/Floor{floor}",
+    "picks": {
+      "floor0": {
+        "floor": 0,
+        "pick": 5,
+        "pixelize": {
+          "width": 48,
+          "height": 64,
+          "colors": 28,
+          "outline": true,
+          "grid": 4
+        },
+        "mouth": [
+          28,
+          20,
+          24
+        ]
+      },
+      "floor1": {
+        "floor": 1,
+        "pick": 6,
+        "pixelize": {
+          "width": 48,
+          "height": 64,
+          "colors": 18,
+          "outline": true,
+          "grid": 8
+        },
+        "mouth": [
+          26,
+          21,
+          26
+        ]
+      },
+      "floor2": {
+        "floor": 2,
+        "pick": 3,
+        "pixelize": {
+          "width": 48,
+          "height": 64,
+          "colors": 28,
+          "outline": true,
+          "grid": 4,
+          "keep": [
+            [
+              255,
+              42,
+              30
+            ]
+          ]
+        },
+        "mouth": [
+          28,
+          22,
+          25
+        ]
+      }
+    }
+  }
+}

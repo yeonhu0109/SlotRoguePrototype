@@ -84,11 +84,8 @@ namespace SlotRogue.Game
                 var look = catalog.Floor(floor);
                 tint = look.Tint;
                 redEyes = look.RedEyes;
-                if (catalog.DealerFrameCount > 0)
-                {
-                    frames = new Sprite[catalog.DealerFrameCount];
-                    for (int i = 0; i < frames.Length; i++) frames[i] = catalog.DealerFrame(i);
-                }
+                var floorFrames = catalog.DealerFrames(floor);
+                if (floorFrames.Length > 0) frames = floorFrames;
             }
             foreach (var e in eyes) if (e != null) e.gameObject.SetActive(redEyes);
 

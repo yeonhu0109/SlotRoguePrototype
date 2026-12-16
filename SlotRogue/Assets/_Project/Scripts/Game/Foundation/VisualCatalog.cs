@@ -34,6 +34,7 @@ namespace SlotRogue.Game
             [Tooltip("메모용 이름 (예: 취한 도박꾼)")] public string Label;
             public Color Tint;
             [Tooltip("심연의 딜러: 빨간 눈")] public bool RedEyes;
+            [Tooltip("이 층 전용 딜러 프레임 (0 = 입 다문 기본). 비어 있으면 공용 프레임 + 색조")] public Sprite[] Frames;
         }
 
         [SerializeField] SymbolEntry[] symbols = Array.Empty<SymbolEntry>();
@@ -71,6 +72,13 @@ namespace SlotRogue.Game
 
         public int DealerFrameCount => dealerFrames.Length;
         public Sprite DealerFrame(int i) => dealerFrames.Length == 0 ? null : dealerFrames[Mathf.Clamp(i, 0, dealerFrames.Length - 1)];
+        /// <summary>층의 딜러 프레임: 전용 프레임이 있으면 그것, 없으면 공용 프레임. 둘 다 없으면 빈 배열.</summary>
+        public Sprite[] DealerFrames(int floor)
+        {
+            var own = Floor(floor).Frames;
+            return own != null && own.Length > 0 ? own : dealerFrames;
+        }
+
         public DealerFloor Floor(int floor) =>
             dealerFloors.Length == 0 ? new DealerFloor { Tint = Color.white } : dealerFloors[Mathf.Clamp(floor, 0, dealerFloors.Length - 1)];
 
